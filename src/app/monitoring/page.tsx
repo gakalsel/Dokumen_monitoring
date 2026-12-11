@@ -159,7 +159,11 @@ export default function MonitoringPage() {
       setDeskripsi("");
       setFile(null);
       setShowForm(false);
-      showToast("success", "Dokumen baru berhasil ditambahkan");
+      if (json.storage === "supabase" && file) {
+        showToast("error", `Drive gagal (${json.driveWarning || "tidak dikonfigurasi"}) — file tersimpan di cadangan Supabase.`);
+      } else {
+        showToast("success", "Dokumen baru berhasil ditambahkan");
+      }
       setDocsPage(1);
       load(1);
     } catch {

@@ -99,6 +99,8 @@ export async function POST(req: Request) {
   let file_url: string | null = null;
   let file_name: string | null = null;
   let drive_file_id: string | null = null;
+  let driveOk = false;
+  let driveError: string | null = null;
 
   if (file && file.size > 0) {
     if (file.size > MAX_FILE_BYTES) {
@@ -115,15 +117,18 @@ export async function POST(req: Request) {
     const buf = Buffer.from(await file.arrayBuffer());
 
     // Utama: Google Drive (Supabase cuma simpan ID). Gagal → fallback storage lama.
-    let driveOk = false;
+    driveOk = false;
     if (isDriveConfigured()) {
       try {
         const up = await uploadToDrive(file.name, mime, buf);
         drive_file_id = up.fileId;
         driveOk = true;
       } catch (e) {
+        driveError = e instanceof Error ? e.message : "Drive upload gagal";
         console.error("Drive upload gagal, fallback ke Supabase:", e);
       }
+    } else {
+      driveError = "Drive belum dikonfigurasi (env hilang)";
     }
     if (!driveOk) {
       const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -142,7 +147,11 @@ export async function POST(req: Request) {
     .select()
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ dokumen: data });
+  return NextResponse.json({
+    dokumen: data,
+    storage: driveOk ? "drive" : "supabase",
+    ...(driveOk ? {} : { driveWarning: driveError }),
+  });
 }
 
 export async function DELETE(req: Request) {
