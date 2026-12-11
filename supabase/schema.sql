@@ -35,12 +35,13 @@ alter table public.karyawan enable row level security;
 alter table public.documents enable row level security;
 alter table public.document_reads enable row level security;
 
+-- KUNCI: cabut policy DEV yang longgar. Tanpa policy, peran anon/authenticated
+-- DITOLAK total (deny by default); service_role (dipakai server) tetap bypass RLS.
+-- Jalankan blok ini di SQL Editor untuk mengunci database yang sudah ada:
 drop policy if exists "dev_all" on public.karyawan;
-create policy "dev_all" on public.karyawan for all using (true) with check (true);
 drop policy if exists "dev_all" on public.documents;
-create policy "dev_all" on public.documents for all using (true) with check (true);
 drop policy if exists "dev_all" on public.document_reads;
-create policy "dev_all" on public.document_reads for all using (true) with check (true);
+-- (Jangan buat policy pengganti — semua akses lewat server dengan service_role.)
 
 insert into storage.buckets (id, name, public)
 values ('dokumen', 'dokumen', false)

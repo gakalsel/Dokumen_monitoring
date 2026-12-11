@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AppNavbar from "@/components/AppNavbar";
 import {
   IconAlertCircle,
@@ -31,6 +31,7 @@ type PembacaResp = {
   limit: number;
   total: number;
   totalPages: number;
+  error?: string;
 };
 
 export default function MonitoringPage() {
@@ -40,6 +41,7 @@ export default function MonitoringPage() {
   const [docsTotalPages, setDocsTotalPages] = useState(1);
   const [docsTotal, setDocsTotal] = useState(0);
   const [avgCompliance, setAvgCompliance] = useState(0);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [toast, setToast] = useState<ToastState>(null);
@@ -75,23 +77,27 @@ export default function MonitoringPage() {
     setTimeout(() => setToast(null), 3500);
   }
 
-  async function load(page = docsPage, search = q) {
+  async function load(page = docsPage, search = q, signal?: AbortSignal) {
     setLoading(true);
     try {
       const res = await fetch(
-        `/api/dokumen?q=${encodeURIComponent(search.trim())}&page=${page}&limit=20`
+        `/api/dokumen?q=${encodeURIComponent(search.trim())}&page=${page}&limit=20`,
+        { signal }
       );
       const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal memuat data monitoring");
+      if (signal?.aborted) return;
       setDocs(json.dokumen ?? []);
       setTotalKaryawan(json.totalKaryawan ?? 0);
       setDocsPage(json.page ?? page);
       setDocsTotalPages(json.totalPages ?? 1);
       setDocsTotal(json.total ?? 0);
       setAvgCompliance(json.avgCompliance ?? 0);
-    } catch {
-      showToast("error", "Gagal memuat data monitoring");
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+      showToast("error", (e as Error).message || "Gagal memuat data monitoring");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
 
@@ -101,13 +107,20 @@ export default function MonitoringPage() {
     load(p);
   }
 
+  // Muat awal + ambil peran user (untuk sembunyikan tombol admin).
+  // Satu effect untuk zoek + initial (mountGuard) agar tidak double-fetch.
+  const isFirstQ = useRef(true);
   useEffect(() => {
-    load(1, "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Debounce pencarian dokumen: reset ke halaman 1
-  useEffect(() => {
+    if (isFirstQ.current) {
+      isFirstQ.current = false;
+      const ctl = new AbortController();
+      load(1, "", ctl.signal);
+      fetch("/api/auth/me")
+        .then((r) => r.json())
+        .then((j) => setIsAdmin(Boolean(j.karyawan?.is_admin)))
+        .catch(() => {});
+      return () => ctl.abort();
+    }
     const t = setTimeout(() => {
       setDocsPage(1);
       load(1, q);
@@ -192,15 +205,15 @@ export default function MonitoringPage() {
         `/api/dokumen/${docId}/pembaca?tab=${tab}&q=${encodeURIComponent(search.trim())}&page=${page}&limit=50`
       );
       const json: PembacaResp = await res.json();
-      if (!res.ok) throw new Error(json as unknown as string);
+      if (!res.ok) throw new Error(json.error || "Gagal memuat daftar pembaca");
       setPembacaRows(json.rows ?? []);
       setSudahCount(json.sudahCount ?? 0);
       setBelumCount(json.belumCount ?? 0);
       setPembacaPage(json.page ?? page);
       setPembacaTotalPages(json.totalPages ?? 1);
       setPembacaTotal(json.total ?? 0);
-    } catch {
-      showToast("error", "Gagal memuat daftar pembaca");
+    } catch (e) {
+      showToast("error", (e as Error).message || "Gagal memuat daftar pembaca");
       setPembacaRows([]);
     } finally {
       setLoadingPembaca(false);
@@ -256,16 +269,18 @@ export default function MonitoringPage() {
               Kelola dokumen internal dan pantau tingkat kepatuhan baca karyawan.
             </p>
           </div>
-          <button
-            onClick={() => {
-              setFormError("");
-              setShowForm(true);
-            }}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 transition-all hover:bg-indigo-700 active:scale-[0.99] cursor-pointer"
-          >
-            <IconPlus className="h-4 w-4" />
-            <span>Tambah Dokumen</span>
-          </button>
+          {isAdmin && (
+            <button
+              onClick={() => {
+                setFormError("");
+                setShowForm(true);
+              }}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 transition-all hover:bg-indigo-700 active:scale-[0.99] cursor-pointer"
+            >
+              <IconPlus className="h-4 w-4" />
+              <span>Tambah Dokumen</span>
+            </button>
+          )}
         </div>
 
         {/* KPI Cards */}
@@ -467,13 +482,15 @@ export default function MonitoringPage() {
                               <IconEye className="h-3.5 w-3.5" />
                               <span>Pembaca</span>
                             </button>
-                            <button
-                              onClick={() => setDeleteTarget(d)}
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 shadow-2xs transition-colors hover:bg-red-50 cursor-pointer"
-                            >
-                              <IconTrash className="h-3.5 w-3.5" />
-                              <span>Hapus</span>
-                            </button>
+                            {isAdmin && (
+                              <button
+                                onClick={() => setDeleteTarget(d)}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 shadow-2xs transition-colors hover:bg-red-50 cursor-pointer"
+                              >
+                                <IconTrash className="h-3.5 w-3.5" />
+                                <span>Hapus</span>
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -542,10 +559,11 @@ export default function MonitoringPage() {
 
             <form onSubmit={handleAdd} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                <label htmlFor="doc-judul" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
                   Judul Dokumen <span className="text-red-500">*</span>
                 </label>
                 <input
+                  id="doc-judul"
                   value={judul}
                   onChange={(e) => {
                     setJudul(e.target.value);
@@ -558,10 +576,11 @@ export default function MonitoringPage() {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                  <label htmlFor="doc-nomor" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
                     Nomor Dokumen
                   </label>
                   <input
+                    id="doc-nomor"
                     value={nomor}
                     onChange={(e) => setNomor(e.target.value)}
                     placeholder="cth: SOP-HSE-012"
@@ -569,10 +588,11 @@ export default function MonitoringPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                  <label htmlFor="doc-kategori" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
                     Kategori
                   </label>
                   <input
+                    id="doc-kategori"
                     value={kategori}
                     onChange={(e) => setKategori(e.target.value)}
                     placeholder="cth: HSE / HR / Operasional"
@@ -582,10 +602,11 @@ export default function MonitoringPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                <label htmlFor="doc-deskripsi" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
                   Deskripsi / Ringkasan
                 </label>
                 <textarea
+                  id="doc-deskripsi"
                   value={deskripsi}
                   onChange={(e) => setDeskripsi(e.target.value)}
                   placeholder="Jelaskan secara singkat isi atau tujuan dokumen ini..."
@@ -595,10 +616,10 @@ export default function MonitoringPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
-                  Lampiran File (PDF / Dokumen)
-                </label>
-                <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 py-5 text-center transition-colors hover:border-indigo-400 hover:bg-indigo-50/30">
+                <span id="doc-file-label" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Lampiran File (PDF / Gambar, maks 10MB)
+                </span>
+                <label htmlFor="doc-file" aria-labelledby="doc-file-label" className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 py-5 text-center transition-colors hover:border-indigo-400 hover:bg-indigo-50/30">
                   <IconUploadCloud className="h-7 w-7 text-indigo-500 mb-1.5" />
                   {file ? (
                     <div className="space-y-0.5">
@@ -620,8 +641,26 @@ export default function MonitoringPage() {
                     </div>
                   )}
                   <input
+                    id="doc-file"
                     type="file"
-                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                    accept="application/pdf,image/png,image/jpeg,image/webp"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] ?? null;
+                      if (f) {
+                        if (f.size > 10 * 1024 * 1024) {
+                          setFormError("Ukuran file maksimal 10MB.");
+                          e.target.value = "";
+                          return;
+                        }
+                        if (!["application/pdf", "image/png", "image/jpeg", "image/webp"].includes(f.type.toLowerCase())) {
+                          setFormError("Tipe file harus PDF atau gambar (PNG/JPG/WebP).");
+                          e.target.value = "";
+                          return;
+                        }
+                        if (formError) setFormError("");
+                      }
+                      setFile(f);
+                    }}
                     className="hidden"
                   />
                 </label>

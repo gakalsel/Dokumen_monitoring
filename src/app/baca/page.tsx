@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AppNavbar from "@/components/AppNavbar";
 import DokumenDetailModal from "@/components/DokumenDetailModal";
 import {
@@ -36,24 +36,27 @@ export default function BacaPage() {
     setTimeout(() => setToast(null), 3500);
   }
 
-  async function load(p = page, search = q, status = filter) {
+  async function load(p = page, search = q, status = filter, signal?: AbortSignal) {
     setLoading(true);
     try {
       const res = await fetch(
-        `/api/baca?q=${encodeURIComponent(search.trim())}&status=${status}&page=${p}&limit=20`
+        `/api/baca?q=${encodeURIComponent(search.trim())}&status=${status}&page=${p}&limit=20`,
+        { signal }
       );
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal memuat");
+      if (signal?.aborted) return;
       setRows(json.dokumen ?? []);
       setPage(json.page ?? p);
       setTotalPages(json.totalPages ?? 1);
       setTotalDocs(json.totalDocs ?? 0);
       setSudahCount(json.sudahCount ?? 0);
       setBelumCount(json.belumCount ?? 0);
-    } catch {
-      showToast("error", "Gagal memuat daftar dokumen");
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+      showToast("error", (e as Error).message || "Gagal memuat daftar dokumen");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
 
@@ -69,13 +72,15 @@ export default function BacaPage() {
     load(1, q, status);
   }
 
+  // Muat awal + debounce pencarian dalam satu effect (cegah double-fetch)
+  const isFirstQ = useRef(true);
   useEffect(() => {
-    load(1, "", "semua");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Debounce pencarian
-  useEffect(() => {
+    if (isFirstQ.current) {
+      isFirstQ.current = false;
+      const ctl = new AbortController();
+      load(1, "", "semua", ctl.signal);
+      return () => ctl.abort();
+    }
     const t = setTimeout(() => {
       setPage(1);
       load(1, q, filter);
@@ -93,12 +98,22 @@ export default function BacaPage() {
         return;
       }
       const now = new Date().toISOString();
-      // Update optimistis + sesuaikan badge
+      // Update optimistis — hanya jika baris ini memang belum dibaca
+      // (cegah counter drift saat klik ganda / race dengan reload)
+      let shouldBump = false;
       setRows((prev) =>
-        prev.map((r) => (r.id === id && !r.read_at ? { ...r, read_at: now } : r))
+        prev.map((r) => {
+          if (r.id === id && !r.read_at) {
+            shouldBump = true;
+            return { ...r, read_at: now };
+          }
+          return r;
+        })
       );
-      setSudahCount((c) => c + 1);
-      setBelumCount((c) => Math.max(0, c - 1));
+      if (shouldBump) {
+        setSudahCount((c) => c + 1);
+        setBelumCount((c) => Math.max(0, c - 1));
+      }
       // Kalau lagi di tab "belum", barisnya tidak cocok lagi → muat ulang
       if (filter === "belum") load(page, q, filter);
       setSelected((s) => (s && s.id === id ? { ...s, read_at: now } : s));

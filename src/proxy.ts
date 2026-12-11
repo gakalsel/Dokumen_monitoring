@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { verifySession, SESSION_COOKIE } from "@/lib/session";
 
 // Next.js 16: `proxy` menggantikan `middleware`. File ini di-root src/.
-export function proxy(request: NextRequest) {
-  const nrp = request.cookies.get("nrp")?.value;
+export async function proxy(request: NextRequest) {
+  const nrp = await verifySession(request.cookies.get(SESSION_COOKIE)?.value);
   const { pathname } = request.nextUrl;
 
   const isPublic =

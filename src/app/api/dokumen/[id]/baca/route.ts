@@ -1,15 +1,15 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { requireSession } from "@/lib/guards";
 
 export async function POST(
   _req: Request,
   ctx: RouteContext<"/api/dokumen/[id]/baca">
 ) {
   const { id } = await ctx.params;
-  const store = await cookies();
-  const nrp = store.get("nrp")?.value?.trim();
-  if (!nrp) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const session = await requireSession();
+  if (session instanceof NextResponse) return session;
+  const nrp = session;
 
   const supabase = supabaseAdmin();
   // Idempotent: upsert, klik 2x tetap 200

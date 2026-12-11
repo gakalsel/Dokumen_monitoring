@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { requireAdmin, sanitizeLike } from "@/lib/guards";
 
 const KARYAWAN_COLS =
   "nrp,nm_karyawan,nm_dept,nm_perusahaan,jabatan_karyawan,posisi_karyawan";
@@ -7,7 +8,7 @@ const KARYAWAN_COLS =
 function getParams(url: string) {
   const u = new URL(url);
   const tab = u.searchParams.get("tab") === "belum" ? "belum" : "sudah";
-  const q = (u.searchParams.get("q") ?? "").trim().slice(0, 50);
+  const q = sanitizeLike(u.searchParams.get("q") ?? "", 50);
   const page = Math.max(1, Number(u.searchParams.get("page") ?? 1) || 1);
   const limit = Math.min(
     100,
@@ -17,6 +18,8 @@ function getParams(url: string) {
 }
 
 export async function GET(req: Request, ctx: RouteContext<"/api/dokumen/[id]/pembaca">) {
+  const admin = await requireAdmin();
+  if (admin instanceof NextResponse) return admin;
   const { id } = await ctx.params;
   const { tab, q, page, limit } = getParams(req.url);
   const supabase = supabaseAdmin();

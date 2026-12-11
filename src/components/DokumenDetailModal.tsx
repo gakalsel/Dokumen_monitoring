@@ -25,6 +25,7 @@ export default function DokumenDetailModal({
   onClose,
 }: Props) {
   const [fileUrl, setFileUrl] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [loadingFile, setLoadingFile] = useState(Boolean(dokumen.file_url));
   const [marking, setMarking] = useState(false);
 
@@ -39,19 +40,28 @@ export default function DokumenDetailModal({
   useEffect(() => {
     if (!dokumen.file_url) return;
     let active = true;
-    fetch(`/api/dokumen/${dokumen.id}/file`)
-      .then((r) => r.json())
+    const ctl = new AbortController();
+    fetch(`/api/dokumen/${dokumen.id}/file`, { signal: ctl.signal })
+      .then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || "Gagal memuat file");
+        return j;
+      })
       .then((j) => {
         if (active) setFileUrl(j.url ?? null);
       })
-      .catch(() => {
-        if (active) setFileUrl(null);
+      .catch((e) => {
+        if (active && (e as Error).name !== "AbortError") {
+          setFileUrl(null);
+          setFileError((e as Error).message || "Gagal memuat file lampiran.");
+        }
       })
       .finally(() => {
         if (active) setLoadingFile(false);
       });
     return () => {
       active = false;
+      ctl.abort();
     };
   }, [dokumen.id, dokumen.file_url]);
 
@@ -212,8 +222,9 @@ export default function DokumenDetailModal({
                   </div>
                 )
               ) : (
-                <div className="flex h-36 flex-col items-center justify-center rounded-xl border border-dashed border-red-200 bg-red-50/50 text-red-600">
+                <div className="flex h-36 flex-col items-center justify-center rounded-xl border border-dashed border-red-200 bg-red-50/50 px-4 text-center text-red-600">
                   <p className="text-sm font-medium">Gagal memuat file lampiran.</p>
+                  {fileError && <p className="mt-1 text-xs">{fileError}</p>}
                 </div>
               )
             ) : (

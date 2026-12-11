@@ -38,7 +38,8 @@ console.log(`rows=${rows.length} from ${CSV_PATH}`);
 
 if (DRY) {
   console.log("dry-run: tidak menulis ke Supabase");
-  console.log("sample:", JSON.stringify(rows[0], null, 2));
+  const s = rows[0];
+  console.log(`sample: nrp=${s?.nrp} nm=${s?.nm_karyawan} dept=${s?.nm_dept}`);
   process.exit(0);
 }
 

@@ -1,6 +1,6 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { requireSession, sanitizeLike } from "@/lib/guards";
 
 // Kolom ringan untuk daftar (tanpa deskripsi). Urutan unread-first
 // dihitung di memori dari id + read_at agar tidak narik full rows.
@@ -8,12 +8,12 @@ const LIST_COLS =
   "id,judul,nomor_dokumen,kategori,file_name,wajib_baca,created_at";
 
 export async function GET(req: Request) {
-  const store = await cookies();
-  const nrp = store.get("nrp")?.value?.trim();
-  if (!nrp) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const session = await requireSession();
+  if (session instanceof NextResponse) return session;
+  const nrp = session;
 
   const u = new URL(req.url);
-  const q = (u.searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 100);
+  const q = sanitizeLike(u.searchParams.get("q") ?? "").toLowerCase();
   const status = u.searchParams.get("status") ?? "semua";
   const page = Math.max(1, Number(u.searchParams.get("page") ?? 1) || 1);
   const limit = Math.min(
@@ -22,11 +22,28 @@ export async function GET(req: Request) {
   );
 
   const supabase = supabaseAdmin();
-  const { data: docs, error } = await supabase
-    .from("documents")
-    .select(LIST_COLS)
-    .order("created_at", { ascending: false });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  // Ambil semua dokumen per halaman (hindari batas 1000 baris Supabase)
+  type DocLite = {
+    id: string;
+    judul: string;
+    nomor_dokumen: string | null;
+    kategori: string | null;
+    file_name: string | null;
+    wajib_baca: boolean;
+    created_at: string;
+  };
+  const allDocs: DocLite[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data: docs, error } = await supabase
+      .from("documents")
+      .select(LIST_COLS)
+      .order("created_at", { ascending: false })
+      .range(from, from + 999);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (!docs || docs.length === 0) break;
+    allDocs.push(...(docs as DocLite[]));
+    if (docs.length < 1000) break;
+  }
 
   const allReads: { document_id: string; read_at: string }[] = [];
   for (let from = 0; ; from += 1000) {
@@ -41,7 +58,7 @@ export async function GET(req: Request) {
   }
   const map = new Map(allReads.map((r) => [r.document_id, r.read_at]));
 
-  let rows = (docs ?? []).map((d) => ({ ...d, read_at: map.get(d.id) ?? null }));
+  let rows = allDocs.map((d) => ({ ...d, read_at: map.get(d.id) ?? null }));
   const sudahCount = rows.filter((r) => r.read_at).length;
   const totalDocs = rows.length;
 

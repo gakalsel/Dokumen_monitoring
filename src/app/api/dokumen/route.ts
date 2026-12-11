@@ -1,11 +1,21 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { requireSession, requireAdmin, sanitizeLike } from "@/lib/guards";
+
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const ALLOWED_MIME = new Set([
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+]);
 
 export async function GET(req: Request) {
+  const session = await requireSession();
+  if (session instanceof NextResponse) return session;
   const supabase = supabaseAdmin();
   const u = new URL(req.url);
-  const q = (u.searchParams.get("q") ?? "").trim().slice(0, 100);
+  const q = sanitizeLike(u.searchParams.get("q") ?? "");
   const page = Math.max(1, Number(u.searchParams.get("page") ?? 1) || 1);
   const limit = Math.min(
     100,
@@ -39,7 +49,7 @@ export async function GET(req: Request) {
 
   // Hitung progres hanya untuk dokumen di halaman ini (1 query kecil)
   const ids = (docs ?? []).map((d) => d.id);
-  let counts: Record<string, number> = {};
+  const counts: Record<string, number> = {};
   if (ids.length > 0) {
     const { data: reads } = await supabase
       .from("document_reads")
@@ -71,9 +81,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const store = await cookies();
-  const nrp = store.get("nrp")?.value;
-  if (!nrp) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const admin = await requireAdmin();
+  if (admin instanceof NextResponse) return admin;
+  const nrp = admin;
 
   const form = await req.formData();
   const judul = String(form.get("judul") ?? "").trim();
@@ -89,6 +99,16 @@ export async function POST(req: Request) {
   let file_name: string | null = null;
 
   if (file && file.size > 0) {
+    if (file.size > MAX_FILE_BYTES) {
+      return NextResponse.json({ error: "Ukuran file maksimal 10MB" }, { status: 400 });
+    }
+    const mime = (file.type || "").toLowerCase();
+    if (!ALLOWED_MIME.has(mime)) {
+      return NextResponse.json(
+        { error: "Tipe file harus PDF atau gambar (PNG/JPG/WebP)" },
+        { status: 400 }
+      );
+    }
     file_name = file.name;
     const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
     const path = `${crypto.randomUUID()}-${safe}`;
@@ -110,6 +130,8 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  const admin = await requireAdmin();
+  if (admin instanceof NextResponse) return admin;
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
   if (!id) return NextResponse.json({ error: "id wajib" }, { status: 400 });

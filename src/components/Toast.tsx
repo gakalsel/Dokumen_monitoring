@@ -19,7 +19,7 @@ export default function Toast({
   const isSuccess = toast.type === "success";
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 animate-modal-in">
+    <div className="fixed bottom-5 right-5 z-50 animate-modal-in" role="status" aria-live="polite">
       <div
         className={`flex items-center gap-3 rounded-xl border px-4 py-3 shadow-lg ${
           isSuccess

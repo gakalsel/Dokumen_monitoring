@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { signSession, SESSION_COOKIE, LEGACY_COOKIE, sessionCookieOptions } from "@/lib/session";
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
@@ -18,12 +19,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "NRP tidak terdaftar" }, { status: 404 });
   }
 
+  const signed = await signSession(data.nrp);
+  if (!signed) {
+    return NextResponse.json(
+      { error: "Server belum dikonfigurasi (SESSION_SECRET hilang)" },
+      { status: 500 }
+    );
+  }
+
   const res = NextResponse.json({ karyawan: data });
-  res.cookies.set("nrp", data.nrp, {
-    httpOnly: true,
-    path: "/",
-    maxAge: 60 * 60 * 24 * 7,
-    sameSite: "lax",
-  });
+  const opts = sessionCookieOptions();
+  res.cookies.set(SESSION_COOKIE, signed, opts);
+  // Bersihkan cookie lama tak-tertanda jika masih ada
+  res.cookies.set(LEGACY_COOKIE, "", { ...opts, maxAge: 0 });
   return res;
 }
