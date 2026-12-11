@@ -16,6 +16,9 @@ export const metadata: Metadata = {
   title: "SIRDOK — Sistem Informasi Read Dokumen",
   description:
     "SIRDOK — portal distribusi dan kepatuhan baca dokumen internal karyawan.",
+  icons: {
+    icon: "/company-logo.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -24,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="id"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900 font-sans selection:bg-indigo-100 selection:text-indigo-900">
+      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900 font-sans selection:bg-red-100 selection:text-red-900">
         {children}
       </body>
     </html>

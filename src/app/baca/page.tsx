@@ -13,6 +13,7 @@ import {
   IconX,
 } from "@/components/Icons";
 import Toast, { type ToastState } from "@/components/Toast";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import type { DocumentRow } from "@/types/db";
 
 type Row = DocumentRow & { read_at: string | null };
@@ -27,6 +28,7 @@ export default function BacaPage() {
   const [totalDocs, setTotalDocs] = useState(0);
   const [sudahCount, setSudahCount] = useState(0);
   const [belumCount, setBelumCount] = useState(0);
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
   const [selected, setSelected] = useState<Row | null>(null);
   const [markingId, setMarkingId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
@@ -52,6 +54,7 @@ export default function BacaPage() {
       setTotalDocs(json.totalDocs ?? 0);
       setSudahCount(json.sudahCount ?? 0);
       setBelumCount(json.belumCount ?? 0);
+      setFirstLoadDone(true);
     } catch (e) {
       if ((e as Error).name === "AbortError") return;
       showToast("error", (e as Error).message || "Gagal memuat daftar dokumen");
@@ -231,7 +234,7 @@ export default function BacaPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Cari judul, nomor dokumen, atau kategori..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs outline-none transition-all focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs outline-none transition-all focus:border-red-500 focus:ring-4 focus:ring-red-500/10"
             />
             {q && (
               <button
@@ -259,7 +262,7 @@ export default function BacaPage() {
                   onClick={() => switchFilter(tab.key)}
                   className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
                     active
-                      ? "bg-indigo-600 text-white shadow-xs"
+                      ? "bg-red-600 text-white shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
@@ -280,8 +283,8 @@ export default function BacaPage() {
         </div>
 
         {/* Document List */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
-          {loading ? (
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+          {loading && !firstLoadDone ? (
             <div className="divide-y divide-slate-100">
               {[1, 2, 3, 4].map((i) => (
                 <div key={i} className="flex items-center justify-between gap-4 p-5 animate-pulse">
@@ -296,7 +299,7 @@ export default function BacaPage() {
                 </div>
               ))}
             </div>
-          ) : filtered.length === 0 ? (
+          ) : filtered.length === 0 && !loading ? (
             <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
               <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
                 <IconFileText className="h-6 w-6" />
@@ -341,7 +344,7 @@ export default function BacaPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <button
                             onClick={() => setSelected(d)}
-                            className="text-left text-sm font-semibold text-slate-900 hover:text-indigo-600 transition-colors cursor-pointer"
+                            className="text-left text-sm font-semibold text-slate-900 hover:text-red-600 transition-colors cursor-pointer"
                           >
                             {d.judul}
                           </button>
@@ -384,7 +387,7 @@ export default function BacaPage() {
                     <div className="flex items-center gap-2 shrink-0 sm:ml-4">
                       <button
                         onClick={() => setSelected(d)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 hover:text-indigo-600 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:border-red-200 hover:bg-red-50/40 hover:text-red-600 cursor-pointer"
                       >
                         <IconEye className="h-3.5 w-3.5" />
                         <span>Detail</span>
@@ -394,7 +397,7 @@ export default function BacaPage() {
                         <button
                           onClick={() => tandaiBaca(d.id)}
                           disabled={isMarking}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-all hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-all hover:bg-red-700 disabled:opacity-60 cursor-pointer"
                         >
                           {isMarking ? (
                             <IconSpinner className="h-3.5 w-3.5 animate-spin" />
@@ -410,10 +413,16 @@ export default function BacaPage() {
               })}
             </div>
           )}
+          {/* Overlay spinner tengah saat ganti halaman/cari/filter */}
+          {loading && firstLoadDone && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70">
+              <LoadingSpinner size={44} label="Memuat dokumen..." />
+            </div>
+          )}
         </div>
 
         {/* Pagination */}
-        {!loading && totalPages > 1 && (
+        {firstLoadDone && totalPages > 1 && (
           <div className="mt-4 flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-6 py-3 shadow-2xs">
             <p className="text-xs text-slate-500">
               Halaman {page} dari {totalPages} • {totalDocs} dokumen
@@ -421,14 +430,14 @@ export default function BacaPage() {
             <div className="flex items-center gap-2">
               <button
                 onClick={() => gotoPage(page - 1)}
-                disabled={page <= 1}
+                disabled={page <= 1 || loading}
                 className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
               >
                 ← Sebelumnya
               </button>
               <button
                 onClick={() => gotoPage(page + 1)}
-                disabled={page >= totalPages}
+                disabled={page >= totalPages || loading}
                 className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
               >
                 Berikutnya →

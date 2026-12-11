@@ -69,7 +69,7 @@ export default function AppNavbar() {
               href="/baca"
               className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition-all ${
                 pathname.startsWith("/baca")
-                  ? "bg-white text-indigo-700 shadow-xs"
+                  ? "bg-white text-red-700 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -80,7 +80,7 @@ export default function AppNavbar() {
               href="/monitoring"
               className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition-all ${
                 pathname.startsWith("/monitoring")
-                  ? "bg-white text-indigo-700 shadow-xs"
+                  ? "bg-white text-red-700 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -93,7 +93,7 @@ export default function AppNavbar() {
         <div className="flex items-center gap-3">
           {user && (
             <div className="hidden md:flex items-center gap-2.5 rounded-full border border-slate-200 bg-slate-50/80 py-1 pl-1.5 pr-3">
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-red-50 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-200/70">
                 {initials}
               </div>
               <div className="leading-tight">

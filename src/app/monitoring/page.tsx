@@ -18,6 +18,7 @@ import {
   IconX,
 } from "@/components/Icons";
 import Toast, { type ToastState } from "@/components/Toast";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import type { DocumentRow, Karyawan } from "@/types/db";
 
 type PembacaRow = Karyawan & { read_at?: string };
@@ -42,6 +43,7 @@ export default function MonitoringPage() {
   const [docsTotal, setDocsTotal] = useState(0);
   const [avgCompliance, setAvgCompliance] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [toast, setToast] = useState<ToastState>(null);
@@ -93,6 +95,7 @@ export default function MonitoringPage() {
       setDocsTotalPages(json.totalPages ?? 1);
       setDocsTotal(json.total ?? 0);
       setAvgCompliance(json.avgCompliance ?? 0);
+      setFirstLoadDone(true);
     } catch (e) {
       if ((e as Error).name === "AbortError") return;
       showToast("error", (e as Error).message || "Gagal memuat data monitoring");
@@ -275,7 +278,7 @@ export default function MonitoringPage() {
                 setFormError("");
                 setShowForm(true);
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 transition-all hover:bg-indigo-700 active:scale-[0.99] cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-red-600/20 transition-all hover:bg-red-700 active:scale-[0.99] cursor-pointer"
             >
               <IconPlus className="h-4 w-4" />
               <span>Tambah Dokumen</span>
@@ -290,7 +293,7 @@ export default function MonitoringPage() {
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Total Dokumen
               </span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 text-red-600">
                 <IconFileText className="h-4 w-4" />
               </div>
             </div>
@@ -348,7 +351,7 @@ export default function MonitoringPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Cari judul, nomor dokumen, atau kategori..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs outline-none transition-all focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs outline-none transition-all focus:border-red-500 focus:ring-4 focus:ring-red-500/10"
             />
             {q && (
               <button
@@ -367,8 +370,8 @@ export default function MonitoringPage() {
         </div>
 
         {/* Documents Table */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
-          {loading ? (
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+          {loading && !firstLoadDone ? (
             <div className="divide-y divide-slate-100">
               {[1, 2, 3, 4].map((i) => (
                 <div key={i} className="flex items-center justify-between gap-4 p-5 animate-pulse">
@@ -382,7 +385,7 @@ export default function MonitoringPage() {
                 </div>
               ))}
             </div>
-          ) : docs.length === 0 ? (
+          ) : docs.length === 0 && !loading ? (
             <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
               <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
                 <IconFileText className="h-6 w-6" />
@@ -418,7 +421,7 @@ export default function MonitoringPage() {
                       pct >= 80
                         ? "bg-emerald-500"
                         : pct >= 40
-                          ? "bg-indigo-500"
+                          ? "bg-red-500"
                           : "bg-amber-500";
 
                     return (
@@ -429,7 +432,7 @@ export default function MonitoringPage() {
                         <td className="px-6 py-4">
                           <button
                             onClick={() => openDetail(d)}
-                            className="text-left font-semibold text-slate-900 hover:text-indigo-600 transition-colors cursor-pointer"
+                            className="text-left font-semibold text-slate-900 hover:text-red-600 transition-colors cursor-pointer"
                           >
                             {d.judul}
                           </button>
@@ -477,7 +480,7 @@ export default function MonitoringPage() {
                           <div className="inline-flex items-center gap-2">
                             <button
                               onClick={() => openDetail(d)}
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 hover:text-indigo-600 cursor-pointer"
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:border-red-200 hover:bg-red-50/40 hover:text-red-600 cursor-pointer"
                             >
                               <IconEye className="h-3.5 w-3.5" />
                               <span>Pembaca</span>
@@ -502,7 +505,7 @@ export default function MonitoringPage() {
           )}
 
           {/* Pagination */}
-          {!loading && docsTotalPages > 1 && (
+          {firstLoadDone && docsTotalPages > 1 && (
             <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50/80 px-6 py-3">
               <p className="text-xs text-slate-500">
                 Halaman {docsPage} dari {docsTotalPages} • {docsTotal} dokumen
@@ -510,19 +513,25 @@ export default function MonitoringPage() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => gotoDocsPage(docsPage - 1)}
-                  disabled={docsPage <= 1}
+                  disabled={docsPage <= 1 || loading}
                   className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                 >
                   ← Sebelumnya
                 </button>
                 <button
                   onClick={() => gotoDocsPage(docsPage + 1)}
-                  disabled={docsPage >= docsTotalPages}
+                  disabled={docsPage >= docsTotalPages || loading}
                   className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                 >
                   Berikutnya →
                 </button>
               </div>
+            </div>
+          )}
+          {/* Overlay spinner tengah saat ganti halaman/cari — konten lama tetap tampil */}
+          {loading && firstLoadDone && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70">
+              <LoadingSpinner size={44} label="Memuat dokumen..." />
             </div>
           )}
         </div>
@@ -570,7 +579,7 @@ export default function MonitoringPage() {
                     if (formError) setFormError("");
                   }}
                   placeholder="cth: SOP Keselamatan Kerja Area Tambang"
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-red-500 focus:bg-white focus:ring-4 focus:ring-red-500/10"
                 />
               </div>
 
@@ -584,7 +593,7 @@ export default function MonitoringPage() {
                     value={nomor}
                     onChange={(e) => setNomor(e.target.value)}
                     placeholder="cth: SOP-HSE-012"
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-red-500 focus:bg-white focus:ring-4 focus:ring-red-500/10"
                   />
                 </div>
                 <div>
@@ -596,7 +605,7 @@ export default function MonitoringPage() {
                     value={kategori}
                     onChange={(e) => setKategori(e.target.value)}
                     placeholder="cth: HSE / HR / Operasional"
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-red-500 focus:bg-white focus:ring-4 focus:ring-red-500/10"
                   />
                 </div>
               </div>
@@ -611,7 +620,7 @@ export default function MonitoringPage() {
                   onChange={(e) => setDeskripsi(e.target.value)}
                   placeholder="Jelaskan secara singkat isi atau tujuan dokumen ini..."
                   rows={3}
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-red-500 focus:bg-white focus:ring-4 focus:ring-red-500/10"
                 />
               </div>
 
@@ -619,8 +628,8 @@ export default function MonitoringPage() {
                 <span id="doc-file-label" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
                   Lampiran File (PDF / Gambar, maks 10MB)
                 </span>
-                <label htmlFor="doc-file" aria-labelledby="doc-file-label" className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 py-5 text-center transition-colors hover:border-indigo-400 hover:bg-indigo-50/30">
-                  <IconUploadCloud className="h-7 w-7 text-indigo-500 mb-1.5" />
+                <label htmlFor="doc-file" aria-labelledby="doc-file-label" className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 py-5 text-center transition-colors hover:border-red-400 hover:bg-red-50/30">
+                  <IconUploadCloud className="h-7 w-7 text-red-500 mb-1.5" />
                   {file ? (
                     <div className="space-y-0.5">
                       <p className="text-sm font-medium text-slate-800">
@@ -685,7 +694,7 @@ export default function MonitoringPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-red-600/20 hover:bg-red-700 disabled:opacity-60 cursor-pointer"
                 >
                   {saving ? (
                     <>
@@ -791,7 +800,7 @@ export default function MonitoringPage() {
                     value={pembacaSearch}
                     onChange={(e) => setPembacaSearch(e.target.value)}
                     placeholder="Cari nama / NRP / dept..."
-                    className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-900 outline-none focus:border-indigo-500"
+                    className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-900 outline-none focus:border-red-500"
                   />
                 </div>
               </div>
@@ -800,9 +809,8 @@ export default function MonitoringPage() {
             {/* List */}
             <div className="flex-1 overflow-y-auto divide-y divide-slate-100 px-6">
               {loadingPembaca ? (
-                <div className="flex h-64 flex-col items-center justify-center text-slate-500">
-                  <IconSpinner className="h-6 w-6 animate-spin text-indigo-600 mb-2" />
-                  <p className="text-sm font-medium">Memuat data pembaca...</p>
+                <div className="flex h-64 items-center justify-center">
+                  <LoadingSpinner size={44} label="Memuat data pembaca..." />
                 </div>
               ) : pembacaRows.length === 0 ? (
                 <div className="py-12 text-center text-sm text-slate-500">
