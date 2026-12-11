@@ -9,6 +9,7 @@ import {
   IconSpinner,
   IconX,
 } from "./Icons";
+import LoadingSpinner from "./LoadingSpinner";
 
 type Props = {
   dokumen: DocumentRow;
@@ -29,6 +30,8 @@ export default function DokumenDetailModal({
   const [fileError, setFileError] = useState<string | null>(null);
   const [loadingFile, setLoadingFile] = useState(Boolean(dokumen.file_url || dokumen.drive_file_id));
   const [marking, setMarking] = useState(false);
+  // Dipakai untuk pesan "koneksi lambat" kalau loading lebih dari 6 detik.
+  const [slowLoad, setSlowLoad] = useState(false);
   // Naikkan untuk memicu muat ulang manual via tombol "Coba lagi".
   const [retryKey, setRetryKey] = useState(0);
   // Pernyataan sudah membaca — wajib dicentang sebelum tombol aktif.
@@ -49,10 +52,14 @@ export default function DokumenDetailModal({
     let active = true;
     const ctl = new AbortController();
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let slowTimer: ReturnType<typeof setTimeout> | null = null;
 
-    // Coba hingga 3x dengan jeda bertambah — kegagalan sesaat (cold start,
-    // jaringan) tidak langsung ditampilkan sebagai error ke user.
-    const MAX_ATTEMPT = 3;
+    // Coba ulang diam-diam hingga 10x (total ±25 detik). Selama itu user
+    // hanya melihat animasi loading — tidak ada error yang mengagetkan.
+    const MAX_ATTEMPT = 10;
+    slowTimer = setTimeout(() => {
+      if (active) setSlowLoad(true);
+    }, 6000);
     const load = async (attempt: number): Promise<void> => {
       try {
         const r = await fetch(`/api/dokumen/${dokumen.id}/file`, { signal: ctl.signal });
@@ -69,7 +76,7 @@ export default function DokumenDetailModal({
         if (attempt < MAX_ATTEMPT) {
           timer = setTimeout(() => {
             if (active) void load(attempt + 1);
-          }, 700 * attempt);
+          }, Math.min(800 * attempt, 3000));
           return;
         }
         setFileUrl(null);
@@ -82,6 +89,7 @@ export default function DokumenDetailModal({
     return () => {
       active = false;
       if (timer) clearTimeout(timer);
+      if (slowTimer) clearTimeout(slowTimer);
       ctl.abort();
     };
   }, [dokumen.id, dokumen.file_url, dokumen.drive_file_id, retryKey]);
@@ -189,9 +197,11 @@ export default function DokumenDetailModal({
           <div>
             {(dokumen.file_url || dokumen.drive_file_id) ? (
               loadingFile ? (
-                <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-500">
-                  <IconSpinner className="h-6 w-6 animate-spin text-red-600 mb-2" />
-                  <p className="text-sm font-medium">Menyiapkan pratinjau dokumen...</p>
+                <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-500">
+                  <LoadingSpinner size={44} />
+                  <p className="text-sm font-medium">
+                    {slowLoad ? "Koneksi lambat, masih mencoba memuat..." : "Menyiapkan pratinjau dokumen..."}
+                  </p>
                 </div>
               ) : fileUrl ? (
                 isImageFile && directUrl ? (
@@ -297,6 +307,7 @@ export default function DokumenDetailModal({
                       setFileError(null);
                       setFileUrl(null);
                       setDirectUrl(null);
+                      setSlowLoad(false);
                       setLoadingFile(true);
                       setRetryKey((k) => k + 1);
                     }}
