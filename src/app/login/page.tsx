@@ -60,10 +60,11 @@ export default function LoginPage() {
         <div className="mb-8 flex flex-col items-center text-center">
           <div className="mb-4 flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl shadow-lg shadow-indigo-600/25">
             <Image
-              src="/sirdok-icon.png"
-              alt="Logo SIRDOK"
+              src="/company-logo.png"
+              alt="Logo perusahaan"
               width={64}
               height={64}
+              className="rounded-full"
               priority
             />
           </div>

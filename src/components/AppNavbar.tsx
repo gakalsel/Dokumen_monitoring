@@ -45,10 +45,10 @@ export default function AppNavbar() {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-6">
           <Link href="/baca" className="flex items-center gap-2.5 group">
-            <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl shadow-sm transition-transform group-hover:scale-105">
+            <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full shadow-sm transition-transform group-hover:scale-105">
               <Image
-                src="/sirdok-icon.png"
-                alt="Logo SIRDOK"
+                src="/company-logo.png"
+                alt="Logo perusahaan"
                 width={36}
                 height={36}
                 priority
