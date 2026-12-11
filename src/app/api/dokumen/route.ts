@@ -106,21 +106,40 @@ export async function POST(req: Request) {
     if (file.size > MAX_FILE_BYTES) {
       return NextResponse.json({ error: "Ukuran file maksimal 10MB" }, { status: 400 });
     }
-    const mime = (file.type || "").toLowerCase();
-    if (!ALLOWED_MIME.has(mime)) {
+    const origMime = (file.type || "").toLowerCase();
+    if (!ALLOWED_MIME.has(origMime)) {
       return NextResponse.json(
         { error: "Tipe file harus PDF atau gambar (PNG/JPG/WebP)" },
         { status: 400 }
       );
     }
     file_name = file.name;
-    const buf = Buffer.from(await file.arrayBuffer());
+    let buf = Buffer.from(await file.arrayBuffer());
+    let mime = (file.type || "").toLowerCase();
+    const isImage = mime.startsWith("image/");
+
+    // Foto → kompres + ubah ke WebP (jauh lebih ringan) sebelum upload.
+    // sharp di-import lazy agar hanya dimuat saat ada upload gambar.
+    if (isImage) {
+      try {
+        const { default: sharp } = await import("sharp");
+        buf = await sharp(buf)
+          .rotate() // hormati orientasi EXIF foto HP
+          .resize({ width: 1920, withoutEnlargement: true })
+          .webp({ quality: 70 })
+          .toBuffer();
+        mime = "image/webp";
+        file_name = file_name.replace(/\.[a-zA-Z0-9]+$/, "") + ".webp";
+      } catch (e) {
+        console.error("Kompres foto gagal, pakai file asli:", e);
+      }
+    }
 
     // Utama: Google Drive (Supabase cuma simpan ID). Gagal → fallback storage lama.
     driveOk = false;
     if (isDriveConfigured()) {
       try {
-        const up = await uploadToDrive(file.name, mime, buf);
+        const up = await uploadToDrive(file_name, mime, buf);
         drive_file_id = up.fileId;
         driveOk = true;
       } catch (e) {
@@ -131,11 +150,11 @@ export async function POST(req: Request) {
       driveError = "Drive belum dikonfigurasi (env hilang)";
     }
     if (!driveOk) {
-      const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const safe = (file_name || "file").replace(/[^a-zA-Z0-9._-]/g, "_");
       const path = `${crypto.randomUUID()}-${safe}`;
       const { error: upErr } = await supabase.storage
         .from("dokumen")
-        .upload(path, buf, { contentType: file.type || "application/octet-stream" });
+        .upload(path, buf, { contentType: mime || "application/octet-stream" });
       if (upErr) return NextResponse.json({ error: upErr.message }, { status: 500 });
       file_url = path;
     }

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/guards";
-import { drivePreviewUrl } from "@/lib/gdrive";
+import { drivePreviewUrl, driveDirectUrl } from "@/lib/gdrive";
+
+const IMAGE_EXT = /\.(png|jpe?g|webp|gif)$/i;
 
 export async function GET(
   _req: Request,
@@ -17,16 +19,26 @@ export async function GET(
     .eq("id", id)
     .single();
 
-  // File Drive: langsung URL preview Drive (tanpa signed URL)
+  const isImage = IMAGE_EXT.test(doc?.file_name ?? "");
+
+  // File Drive: preview + URL mentah (untuk <img>)
   if (doc?.drive_file_id) {
     return NextResponse.json({
       url: drivePreviewUrl(doc.drive_file_id),
+      directUrl: isImage ? driveDirectUrl(doc.drive_file_id) : null,
       file_name: doc.file_name,
       via: "drive",
+      isImage,
     });
   }
   if (!doc?.file_url) return NextResponse.json({ error: "Tidak ada file" }, { status: 404 });
   const { data, error } = await supabase.storage.from("dokumen").createSignedUrl(doc.file_url, 3600);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ url: data.signedUrl, file_name: doc.file_name, via: "supabase" });
+  return NextResponse.json({
+    url: data.signedUrl,
+    directUrl: isImage ? data.signedUrl : null,
+    file_name: doc.file_name,
+    via: "supabase",
+    isImage,
+  });
 }

@@ -9,7 +9,6 @@ import {
   IconEye,
   IconFileText,
   IconSearch,
-  IconSpinner,
   IconX,
 } from "@/components/Icons";
 import Toast, { type ToastState } from "@/components/Toast";
@@ -30,7 +29,6 @@ export default function BacaPage() {
   const [belumCount, setBelumCount] = useState(0);
   const [firstLoadDone, setFirstLoadDone] = useState(false);
   const [selected, setSelected] = useState<Row | null>(null);
-  const [markingId, setMarkingId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
 
   function showToast(type: "success" | "error", message: string) {
@@ -93,7 +91,7 @@ export default function BacaPage() {
   }, [q]);
 
   async function tandaiBaca(id: string) {
-    setMarkingId(id);
+    // Dipanggil dari modal Detail — user sudah membaca isi baru menandai.
     try {
       const res = await fetch(`/api/dokumen/${id}/baca`, { method: "POST" });
       if (!res.ok) {
@@ -123,8 +121,6 @@ export default function BacaPage() {
       showToast("success", "Dokumen berhasil ditandai sudah dibaca");
     } catch {
       showToast("error", "Terjadi kesalahan jaringan");
-    } finally {
-      setMarkingId(null);
     }
   }
 
@@ -317,7 +313,6 @@ export default function BacaPage() {
             <div className="divide-y divide-slate-100">
               {filtered.map((d) => {
                 const isUnread = !d.read_at;
-                const isMarking = markingId === d.id;
                 return (
                   <div
                     key={d.id}
@@ -392,21 +387,6 @@ export default function BacaPage() {
                         <IconEye className="h-3.5 w-3.5" />
                         <span>Detail</span>
                       </button>
-
-                      {isUnread && (
-                        <button
-                          onClick={() => tandaiBaca(d.id)}
-                          disabled={isMarking}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-all hover:bg-red-700 disabled:opacity-60 cursor-pointer"
-                        >
-                          {isMarking ? (
-                            <IconSpinner className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <IconCheckCircle className="h-3.5 w-3.5" />
-                          )}
-                          <span>{isMarking ? "Menyimpan..." : "Tandai Dibaca"}</span>
-                        </button>
-                      )}
                     </div>
                   </div>
                 );

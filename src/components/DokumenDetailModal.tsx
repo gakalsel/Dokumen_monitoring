@@ -25,6 +25,8 @@ export default function DokumenDetailModal({
   onClose,
 }: Props) {
   const [fileUrl, setFileUrl] = useState<string | null>(null);
+  const [directUrl, setDirectUrl] = useState<string | null>(null);
+  const [isImageFile, setIsImageFile] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [loadingFile, setLoadingFile] = useState(Boolean(dokumen.file_url));
   const [marking, setMarking] = useState(false);
@@ -48,7 +50,11 @@ export default function DokumenDetailModal({
         return j;
       })
       .then((j) => {
-        if (active) setFileUrl(j.url ?? null);
+        if (active) {
+          setFileUrl(j.url ?? null);
+          setDirectUrl(j.directUrl ?? null);
+          setIsImageFile(Boolean(j.isImage));
+        }
       })
       .catch((e) => {
         if (active && (e as Error).name !== "AbortError") {
@@ -173,7 +179,31 @@ export default function DokumenDetailModal({
                   <p className="text-sm font-medium">Menyiapkan pratinjau dokumen...</p>
                 </div>
               ) : fileUrl ? (
-                isPdf ? (
+                isImageFile && directUrl ? (
+                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                    <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2">
+                      <span className="text-xs font-medium text-slate-600 truncate">
+                        {dokumen.file_name || "Foto Dokumen"}
+                      </span>
+                      <a
+                        href={fileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700"
+                      >
+                        <span>Buka di Tab Baru</span>
+                        <IconExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={directUrl}
+                      alt={dokumen.file_name || "Foto dokumen"}
+                      className="max-h-[52vh] w-full object-contain bg-white"
+                      loading="lazy"
+                    />
+                  </div>
+                ) : isPdf ? (
                   <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
                     <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2">
                       <span className="text-xs font-medium text-slate-600 truncate">

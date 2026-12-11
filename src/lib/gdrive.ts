@@ -20,16 +20,24 @@ export function isDriveConfigured(): boolean {
   );
 }
 
-/** Upload buffer ke folder Drive. Return fileId. */
+export function getDriveFolderId(mimeType: string): string | null {
+  const isImage = mimeType.startsWith("image/");
+  if (isImage && process.env.GOOGLE_DRIVE_FOTO_FOLDER_ID) {
+    return process.env.GOOGLE_DRIVE_FOTO_FOLDER_ID;
+  }
+  return process.env.GOOGLE_DRIVE_FOLDER_ID ?? null;
+}
+
+/** Upload buffer ke folder Drive. Foto → folder foto, PDF → folder dokumen. */
 export async function uploadToDrive(
   name: string,
   mimeType: string,
   buffer: Buffer
 ): Promise<{ fileId: string; webViewLink: string | null }> {
   const auth = getAuth();
-  if (!auth) throw new Error("Google Drive belum dikonfigurasi");
+  const folderId = getDriveFolderId(mimeType);
+  if (!auth || !folderId) throw new Error("Google Drive belum dikonfigurasi");
   const drive = google.drive({ version: "v3", auth });
-  const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID!;
 
   const created = await drive.files.create({
     requestBody: { name, parents: [folderId] },
@@ -54,6 +62,7 @@ export function drivePreviewUrl(fileId: string): string {
   return `https://drive.google.com/file/d/${fileId}/preview`;
 }
 
-export function driveDownloadUrl(fileId: string): string {
-  return `https://drive.google.com/uc?export=download&id=${fileId}`;
+/** URL file mentah (untuk <img>). Hanya untuk file publik + gambar. */
+export function driveDirectUrl(fileId: string): string {
+  return `https://drive.google.com/uc?export=view&id=${fileId}`;
 }
