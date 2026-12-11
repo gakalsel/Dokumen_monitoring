@@ -38,7 +38,7 @@ export default function DokumenDetailModal({
   }, [onClose]);
 
   useEffect(() => {
-    if (!dokumen.file_url) return;
+    if (!dokumen.file_url && !dokumen.drive_file_id) return;
     let active = true;
     const ctl = new AbortController();
     fetch(`/api/dokumen/${dokumen.id}/file`, { signal: ctl.signal })
@@ -63,7 +63,7 @@ export default function DokumenDetailModal({
       active = false;
       ctl.abort();
     };
-  }, [dokumen.id, dokumen.file_url]);
+  }, [dokumen.id, dokumen.file_url, dokumen.drive_file_id]);
 
   const isPdf = (dokumen.file_name ?? "").toLowerCase().endsWith(".pdf");
 
@@ -166,7 +166,7 @@ export default function DokumenDetailModal({
           )}
 
           <div>
-            {dokumen.file_url ? (
+            {(dokumen.file_url || dokumen.drive_file_id) ? (
               loadingFile ? (
                 <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-500">
                   <IconSpinner className="h-6 w-6 animate-spin text-red-600 mb-2" />

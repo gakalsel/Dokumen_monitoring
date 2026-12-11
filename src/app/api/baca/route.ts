@@ -5,7 +5,7 @@ import { requireSession, sanitizeLike } from "@/lib/guards";
 // Kolom ringan untuk daftar (tanpa deskripsi). Urutan unread-first
 // dihitung di memori dari id + read_at agar tidak narik full rows.
 const LIST_COLS =
-  "id,judul,nomor_dokumen,kategori,file_name,wajib_baca,created_at";
+  "id,judul,nomor_dokumen,kategori,file_name,drive_file_id,wajib_baca,created_at";
 
 export async function GET(req: Request) {
   const session = await requireSession();
@@ -29,6 +29,7 @@ export async function GET(req: Request) {
     nomor_dokumen: string | null;
     kategori: string | null;
     file_name: string | null;
+    drive_file_id: string | null;
     wajib_baca: boolean;
     created_at: string;
   };

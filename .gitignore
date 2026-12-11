@@ -30,11 +30,15 @@ Thumbs.db
 coverage/
 .nyc_output/
 
-# Data lokal - JANGAN PUSH (berisi NIK/KTP + NRP karyawan)
+# Data lokal - JANGAN PUSH (berisi NIK/KTP + NRP karyawan + kunci kredensial)
 inject/
 *.csv
 *.xlsx
 *.xls
+gdrive-key.json
+*-key.json
+*_key.json
+sirdok-*.json
 
 # typescript
 *.tsbuildinfo

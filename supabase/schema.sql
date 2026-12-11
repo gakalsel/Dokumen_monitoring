@@ -31,6 +31,11 @@ create table if not exists public.document_reads (
   unique(document_id, nrp)
 );
 
+-- Link file Google Drive (upload via Drive API, Supabase cuma simpan ID).
+-- Untuk database yang SUDAH ADA, jalankan baris ini di SQL Editor:
+--   alter table public.documents add column if not exists drive_file_id text;
+alter table public.documents add column if not exists drive_file_id text;
+
 alter table public.karyawan enable row level security;
 alter table public.documents enable row level security;
 alter table public.document_reads enable row level security;

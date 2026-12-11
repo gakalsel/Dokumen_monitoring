@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { requireSession, requireAdmin, sanitizeLike } from "@/lib/guards";
+import { uploadToDrive, isDriveConfigured } from "@/lib/gdrive";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_MIME = new Set([
@@ -97,6 +98,7 @@ export async function POST(req: Request) {
   const supabase = supabaseAdmin();
   let file_url: string | null = null;
   let file_name: string | null = null;
+  let drive_file_id: string | null = null;
 
   if (file && file.size > 0) {
     if (file.size > MAX_FILE_BYTES) {
@@ -110,19 +112,33 @@ export async function POST(req: Request) {
       );
     }
     file_name = file.name;
-    const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const path = `${crypto.randomUUID()}-${safe}`;
     const buf = Buffer.from(await file.arrayBuffer());
-    const { error: upErr } = await supabase.storage
-      .from("dokumen")
-      .upload(path, buf, { contentType: file.type || "application/octet-stream" });
-    if (upErr) return NextResponse.json({ error: upErr.message }, { status: 500 });
-    file_url = path;
+
+    // Utama: Google Drive (Supabase cuma simpan ID). Gagal → fallback storage lama.
+    let driveOk = false;
+    if (isDriveConfigured()) {
+      try {
+        const up = await uploadToDrive(file.name, mime, buf);
+        drive_file_id = up.fileId;
+        driveOk = true;
+      } catch (e) {
+        console.error("Drive upload gagal, fallback ke Supabase:", e);
+      }
+    }
+    if (!driveOk) {
+      const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const path = `${crypto.randomUUID()}-${safe}`;
+      const { error: upErr } = await supabase.storage
+        .from("dokumen")
+        .upload(path, buf, { contentType: file.type || "application/octet-stream" });
+      if (upErr) return NextResponse.json({ error: upErr.message }, { status: 500 });
+      file_url = path;
+    }
   }
 
   const { data, error } = await supabase
     .from("documents")
-    .insert({ judul, nomor_dokumen, kategori, deskripsi, file_url, file_name, created_by_nrp: nrp })
+    .insert({ judul, nomor_dokumen, kategori, deskripsi, file_url, file_name, drive_file_id, created_by_nrp: nrp })
     .select()
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

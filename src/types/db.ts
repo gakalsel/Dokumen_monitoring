@@ -23,6 +23,7 @@ export type DocumentRow = {
   deskripsi: string | null;
   file_url: string | null;
   file_name: string | null;
+  drive_file_id: string | null;
   wajib_baca: boolean;
   created_by_nrp: string | null;
   created_at: string;
