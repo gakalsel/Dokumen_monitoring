@@ -62,10 +62,10 @@ export default function LoginPage() {
             <IconShieldCheck className="h-7 w-7" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Dokumen Monitor
+            SIRDOK
           </h1>
           <p className="mt-1.5 text-sm text-slate-500">
-            Portal distribusi & kepatuhan baca dokumen internal
+            Sistem Informasi Read Dokumen — portal distribusi & kepatuhan baca
           </p>
         </div>
 

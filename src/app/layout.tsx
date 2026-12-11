@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Dokumen Monitor — Sistem Monitoring Baca Dokumen",
+  title: "SIRDOK — Sistem Informasi Read Dokumen",
   description:
-    "Platform monitoring distribusi dan kepatuhan baca dokumen internal karyawan.",
+    "SIRDOK — portal distribusi dan kepatuhan baca dokumen internal karyawan.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

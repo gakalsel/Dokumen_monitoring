@@ -1,4 +1,4 @@
-# Setup Dokumen Monitoring — Next.js + Supabase + Vercel + GitHub
+# Setup SIRDOK (Sistem Informasi Read Dokumen) — Next.js + Supabase + Vercel + GitHub
 
 Repo: https://github.com/gakalsel/Dokumen_monitoring (private)
 Folder lokal: `D:\Dokumen_Monitor` (saat ini kosong, belum git repo)

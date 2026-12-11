@@ -49,10 +49,10 @@ export default function AppNavbar() {
             </div>
             <div className="hidden sm:block">
               <span className="block text-sm font-bold tracking-tight text-slate-900">
-                Dokumen Monitor
+                SIRDOK
               </span>
               <span className="block text-[11px] font-medium text-slate-500">
-                Portal Kepatuhan Internal
+                Sistem Informasi Read Dokumen
               </span>
             </div>
           </Link>
