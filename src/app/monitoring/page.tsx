@@ -1,168 +1,847 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { DocumentRow } from "@/types/db";
+import { useEffect, useMemo, useState } from "react";
+import AppNavbar from "@/components/AppNavbar";
+import {
+  IconAlertCircle,
+  IconBarChart,
+  IconCheckCircle,
+  IconClock,
+  IconEye,
+  IconFileText,
+  IconPlus,
+  IconSearch,
+  IconSpinner,
+  IconTrash,
+  IconUploadCloud,
+  IconUsers,
+  IconX,
+} from "@/components/Icons";
+import Toast, { type ToastState } from "@/components/Toast";
+import type { DocumentRow, Karyawan } from "@/types/db";
+
+type PembacaDetail = {
+  sudahBaca: Karyawan[];
+  belumBaca: Karyawan[];
+};
 
 export default function MonitoringPage() {
   const [docs, setDocs] = useState<DocumentRow[]>([]);
   const [totalKaryawan, setTotalKaryawan] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [detailId, setDetailId] = useState<string | null>(null);
-  const [pembaca, setPembaca] = useState<{ sudahBaca: { nrp: string; nm_karyawan: string | null }[]; belumBaca: number } | null>(null);
+  const [q, setQ] = useState("");
+  const [toast, setToast] = useState<ToastState>(null);
 
-  // form state
+  // Add Document Modal
+  const [showForm, setShowForm] = useState(false);
   const [judul, setJudul] = useState("");
   const [nomor, setNomor] = useState("");
   const [kategori, setKategori] = useState("");
   const [deskripsi, setDeskripsi] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+
+  // Reader Detail Drawer/Modal
+  const [detailDoc, setDetailDoc] = useState<DocumentRow | null>(null);
+  const [pembaca, setPembaca] = useState<PembacaDetail | null>(null);
+  const [loadingPembaca, setLoadingPembaca] = useState(false);
+  const [pembacaTab, setPembacaTab] = useState<"sudah" | "belum">("sudah");
+  const [pembacaSearch, setPembacaSearch] = useState("");
+
+  // Delete Confirmation Modal
+  const [deleteTarget, setDeleteTarget] = useState<DocumentRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  function showToast(type: "success" | "error", message: string) {
+    setToast({ type, message });
+    setTimeout(() => setToast(null), 3500);
+  }
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/dokumen");
-    const json = await res.json();
-    setDocs(json.dokumen ?? []);
-    setTotalKaryawan(json.totalKaryawan ?? 0);
-    setLoading(false);
+    try {
+      const res = await fetch("/api/dokumen");
+      const json = await res.json();
+      setDocs(json.dokumen ?? []);
+      setTotalKaryawan(json.totalKaryawan ?? 0);
+    } catch {
+      showToast("error", "Gagal memuat data monitoring");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
-    load();
+    let active = true;
+    fetch("/api/dokumen")
+      .then((res) => res.json())
+      .then((json) => {
+        if (active) {
+          setDocs(json.dokumen ?? []);
+          setTotalKaryawan(json.totalKaryawan ?? 0);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setToast({ type: "error", message: "Gagal memuat data monitoring" });
+          setTimeout(() => setToast(null), 3500);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
-    if (!judul.trim()) return alert("Judul wajib diisi");
+    setFormError("");
+    if (!judul.trim()) {
+      setFormError("Judul dokumen wajib diisi.");
+      return;
+    }
     setSaving(true);
-    const fd = new FormData();
-    fd.append("judul", judul);
-    fd.append("nomor_dokumen", nomor);
-    fd.append("kategori", kategori);
-    fd.append("deskripsi", deskripsi);
-    if (file) fd.append("file", file);
-    const res = await fetch("/api/dokumen", { method: "POST", body: fd });
-    const json = await res.json();
-    setSaving(false);
-    if (!res.ok) return alert(json.error || "Gagal menambah");
-    setJudul(""); setNomor(""); setKategori(""); setDeskripsi(""); setFile(null);
-    setShowForm(false);
-    load();
+    try {
+      const fd = new FormData();
+      fd.append("judul", judul);
+      fd.append("nomor_dokumen", nomor);
+      fd.append("kategori", kategori);
+      fd.append("deskripsi", deskripsi);
+      if (file) fd.append("file", file);
+      const res = await fetch("/api/dokumen", { method: "POST", body: fd });
+      const json = await res.json();
+      if (!res.ok) {
+        setFormError(json.error || "Gagal menambah dokumen");
+        return;
+      }
+      setJudul("");
+      setNomor("");
+      setKategori("");
+      setDeskripsi("");
+      setFile(null);
+      setShowForm(false);
+      showToast("success", "Dokumen baru berhasil ditambahkan");
+      load();
+    } catch {
+      setFormError("Terjadi kesalahan saat menyimpan dokumen");
+    } finally {
+      setSaving(false);
+    }
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm("Hapus dokumen ini? Riwayat bacanya ikut terhapus.")) return;
-    const res = await fetch(`/api/dokumen?id=${id}`, { method: "DELETE" });
-    if (!res.ok) return alert("Gagal menghapus");
-    if (detailId === id) { setDetailId(null); setPembaca(null); }
-    load();
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/dokumen?id=${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        showToast("error", "Gagal menghapus dokumen");
+        return;
+      }
+      if (detailDoc?.id === deleteTarget.id) {
+        setDetailDoc(null);
+        setPembaca(null);
+      }
+      setDeleteTarget(null);
+      showToast("success", "Dokumen berhasil dihapus");
+      load();
+    } catch {
+      showToast("error", "Terjadi kesalahan saat menghapus");
+    } finally {
+      setDeleting(false);
+    }
   }
 
-  async function openDetail(id: string) {
-    setDetailId(id);
+  async function openDetail(doc: DocumentRow) {
+    setDetailDoc(doc);
     setPembaca(null);
-    const res = await fetch(`/api/dokumen/${id}/pembaca`);
-    const json = await res.json();
-    setPembaca({ sudahBaca: json.sudahBaca ?? [], belumBaca: (json.belumBaca ?? []).length });
+    setPembacaTab("sudah");
+    setPembacaSearch("");
+    setLoadingPembaca(true);
+    try {
+      const res = await fetch(`/api/dokumen/${doc.id}/pembaca`);
+      const json = await res.json();
+      setPembaca({
+        sudahBaca: json.sudahBaca ?? [],
+        belumBaca: json.belumBaca ?? [],
+      });
+    } catch {
+      showToast("error", "Gagal memuat daftar pembaca");
+    } finally {
+      setLoadingPembaca(false);
+    }
   }
 
-  async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    window.location.href = "/login";
-  }
+  const filteredDocs = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    if (!query) return docs;
+    return docs.filter((d) =>
+      `${d.judul} ${d.nomor_dokumen ?? ""} ${d.kategori ?? ""}`
+        .toLowerCase()
+        .includes(query)
+    );
+  }, [docs, q]);
 
-  if (loading) return <p className="p-6">Memuat...</p>;
+  const avgCompliance = useMemo(() => {
+    if (docs.length === 0 || totalKaryawan === 0) return 0;
+    const sumPct = docs.reduce(
+      (acc, d) => acc + Math.min(100, ((d.total_baca ?? 0) / totalKaryawan) * 100),
+      0
+    );
+    return Math.round(sumPct / docs.length);
+  }, [docs, totalKaryawan]);
+
+  const filteredReaders = useMemo(() => {
+    if (!pembaca) return [];
+    const list = pembacaTab === "sudah" ? pembaca.sudahBaca : pembaca.belumBaca;
+    const query = pembacaSearch.trim().toLowerCase();
+    if (!query) return list;
+    return list.filter((k) =>
+      `${k.nrp} ${k.nm_karyawan ?? ""} ${k.nm_dept ?? ""} ${k.jabatan_karyawan ?? ""}`
+        .toLowerCase()
+        .includes(query)
+    );
+  }, [pembaca, pembacaTab, pembacaSearch]);
 
   return (
-    <div className="mx-auto max-w-6xl p-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Monitoring Dokumen</h1>
-          <p className="text-sm text-zinc-500">Total karyawan: {totalKaryawan}</p>
-        </div>
-        <div className="flex gap-2">
-          <a href="/baca" className="rounded-lg border px-4 py-2 text-sm">Baca Dokumen</a>
-          <button onClick={() => setShowForm(!showForm)} className="rounded-lg bg-black px-4 py-2 text-sm text-white">
-            + Tambah
-          </button>
-          <button onClick={logout} className="rounded-lg border px-4 py-2 text-sm">Keluar</button>
-        </div>
-      </div>
+    <div className="min-h-screen bg-slate-50">
+      <AppNavbar />
 
-      {showForm && (
-        <form onSubmit={handleAdd} className="mt-4 rounded-xl border bg-white p-4">
-          <h2 className="font-medium">Dokumen baru</h2>
-          <input value={judul} onChange={(e) => setJudul(e.target.value)} placeholder="Judul *" className="mt-2 w-full rounded-lg border px-3 py-2" />
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <input value={nomor} onChange={(e) => setNomor(e.target.value)} placeholder="Nomor dokumen" className="rounded-lg border px-3 py-2" />
-            <input value={kategori} onChange={(e) => setKategori(e.target.value)} placeholder="Kategori" className="rounded-lg border px-3 py-2" />
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        {/* Page Header */}
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              Monitoring Dokumen
+            </h1>
+            <p className="mt-1 text-sm text-slate-500">
+              Kelola dokumen internal dan pantau tingkat kepatuhan baca karyawan.
+            </p>
           </div>
-          <textarea value={deskripsi} onChange={(e) => setDeskripsi(e.target.value)} placeholder="Deskripsi" className="mt-2 w-full rounded-lg border px-3 py-2" rows={3} />
-          <input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="mt-2 text-sm" />
-          <button disabled={saving} className="mt-3 rounded-lg bg-black px-4 py-2 text-sm text-white disabled:opacity-50">
-            {saving ? "Menyimpan..." : "Simpan"}
+          <button
+            onClick={() => {
+              setFormError("");
+              setShowForm(true);
+            }}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 transition-all hover:bg-indigo-700 active:scale-[0.99] cursor-pointer"
+          >
+            <IconPlus className="h-4 w-4" />
+            <span>Tambah Dokumen</span>
           </button>
-        </form>
-      )}
+        </div>
 
-      <div className="mt-4 overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full text-sm">
-          <thead className="bg-zinc-50 text-left">
-            <tr>
-              <th className="px-3 py-2">Judul</th>
-              <th className="px-3 py-2">Kategori</th>
-              <th className="px-3 py-2">Dibaca</th>
-              <th className="px-3 py-2">Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            {docs.map((d) => {
-              const pct = totalKaryawan > 0 ? Math.round(((d.total_baca ?? 0) / totalKaryawan) * 100) : 0;
-              return (
-                <tr key={d.id} className="border-t">
-                  <td className="px-3 py-2">
-                    <button onClick={() => openDetail(d.id)} className="font-medium underline-offset-2 hover:underline text-left">
-                      {d.judul}
-                    </button>
-                    {d.nomor_dokumen && <div className="text-xs text-zinc-500">{d.nomor_dokumen}</div>}
-                  </td>
-                  <td className="px-3 py-2">{d.kategori ?? "-"}</td>
-                  <td className="px-3 py-2">
-                    <div className="text-xs">{d.total_baca ?? 0}/{totalKaryawan} ({pct}%)</div>
-                    <div className="h-1.5 w-24 overflow-hidden rounded bg-zinc-200">
-                      <div className="h-full bg-green-600" style={{ width: `${pct}%` }} />
-                    </div>
-                  </td>
-                  <td className="px-3 py-2">
-                    <button onClick={() => openDetail(d.id)} className="mr-2 rounded border px-2 py-1 text-xs">Detail</button>
-                    <button onClick={() => handleDelete(d.id)} className="rounded border border-red-300 px-2 py-1 text-xs text-red-600">Hapus</button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {docs.length === 0 && <p className="p-4 text-sm text-zinc-500">Belum ada dokumen.</p>}
-      </div>
+        {/* KPI Cards */}
+        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Total Dokumen
+              </span>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                <IconFileText className="h-4 w-4" />
+              </div>
+            </div>
+            <p className="mt-2 text-2xl font-bold text-slate-900">
+              {loading ? "—" : docs.length}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Dokumen aktif dipantau
+            </p>
+          </div>
 
-      {detailId && (
-        <div className="mt-4 rounded-xl border bg-white p-4">
-          <h2 className="font-medium">Siapa sudah membaca</h2>
-          {!pembaca && <p className="text-sm text-zinc-500">Memuat...</p>}
-          {pembaca && (
-            <>
-              <p className="text-sm">Sudah: {pembaca.sudahBaca.length} • Belum: {pembaca.belumBaca}</p>
-              <ul className="mt-2 max-h-48 list-disc overflow-auto pl-5 text-sm">
-                {pembaca.sudahBaca.map((k) => (
-                  <li key={k.nrp}>{k.nrp} — {k.nm_karyawan}</li>
-                ))}
-              </ul>
-              <button onClick={() => { setDetailId(null); setPembaca(null); }} className="mt-2 rounded border px-3 py-1 text-sm">Tutup</button>
-            </>
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Total Karyawan
+              </span>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+                <IconUsers className="h-4 w-4" />
+              </div>
+            </div>
+            <p className="mt-2 text-2xl font-bold text-slate-900">
+              {loading ? "—" : totalKaryawan}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Target pembaca terdaftar
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Rata-rata Kepatuhan
+              </span>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                <IconBarChart className="h-4 w-4" />
+              </div>
+            </div>
+            <p className="mt-2 text-2xl font-bold text-slate-900">
+              {loading ? "—" : `${avgCompliance}%`}
+            </p>
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                style={{ width: `${avgCompliance}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Search Bar */}
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md">
+            <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Cari judul, nomor dokumen, atau kategori..."
+              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs outline-none transition-all focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+            />
+            {q && (
+              <button
+                onClick={() => setQ("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+                aria-label="Hapus pencarian"
+              >
+                <IconX className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+          <span className="text-xs font-medium text-slate-500 hidden sm:inline">
+            Menampilkan {filteredDocs.length} dari {docs.length} dokumen
+          </span>
+        </div>
+
+        {/* Documents Table */}
+        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+          {loading ? (
+            <div className="divide-y divide-slate-100">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="flex items-center justify-between gap-4 p-5 animate-pulse">
+                  <div className="space-y-2 flex-1 max-w-sm">
+                    <div className="h-4 w-3/4 rounded bg-slate-200" />
+                    <div className="h-3 w-1/3 rounded bg-slate-100" />
+                  </div>
+                  <div className="h-5 w-20 rounded-full bg-slate-100" />
+                  <div className="h-4 w-28 rounded bg-slate-200" />
+                  <div className="h-8 w-32 rounded-lg bg-slate-200" />
+                </div>
+              ))}
+            </div>
+          ) : filteredDocs.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                <IconFileText className="h-6 w-6" />
+              </div>
+              <p className="text-sm font-semibold text-slate-800">
+                {q ? "Dokumen tidak ditemukan" : "Belum ada dokumen"}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {q
+                  ? `Tidak ada dokumen yang cocok dengan "${q}".`
+                  : "Klik tombol Tambah Dokumen untuk mengunggah dokumen pertama."}
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="px-6 py-3.5">Dokumen</th>
+                    <th className="px-4 py-3.5">Kategori</th>
+                    <th className="px-4 py-3.5">Progres Baca</th>
+                    <th className="px-6 py-3.5 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredDocs.map((d) => {
+                    const totalBaca = d.total_baca ?? 0;
+                    const pct =
+                      totalKaryawan > 0
+                        ? Math.min(100, Math.round((totalBaca / totalKaryawan) * 100))
+                        : 0;
+                    const barColor =
+                      pct >= 80
+                        ? "bg-emerald-500"
+                        : pct >= 40
+                          ? "bg-indigo-500"
+                          : "bg-amber-500";
+
+                    return (
+                      <tr
+                        key={d.id}
+                        className="transition-colors hover:bg-slate-50/80"
+                      >
+                        <td className="px-6 py-4">
+                          <button
+                            onClick={() => openDetail(d)}
+                            className="text-left font-semibold text-slate-900 hover:text-indigo-600 transition-colors cursor-pointer"
+                          >
+                            {d.judul}
+                          </button>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                            {d.nomor_dokumen && (
+                              <span className="font-mono text-slate-600">
+                                {d.nomor_dokumen}
+                              </span>
+                            )}
+                            {d.file_name && (
+                              <span className="text-slate-400 truncate max-w-[220px]">
+                                • {d.file_name}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-4">
+                          {d.kategori ? (
+                            <span className="inline-flex items-center rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                              {d.kategori}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-4">
+                          <div className="w-36">
+                            <div className="mb-1 flex items-center justify-between text-xs">
+                              <span className="font-medium text-slate-700">
+                                {totalBaca}/{totalKaryawan}
+                              </span>
+                              <span className="font-semibold text-slate-900">
+                                {pct}%
+                              </span>
+                            </div>
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                              <div
+                                className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              onClick={() => openDetail(d)}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 hover:text-indigo-600 cursor-pointer"
+                            >
+                              <IconEye className="h-3.5 w-3.5" />
+                              <span>Pembaca</span>
+                            </button>
+                            <button
+                              onClick={() => setDeleteTarget(d)}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 shadow-2xs transition-colors hover:bg-red-50 cursor-pointer"
+                            >
+                              <IconTrash className="h-3.5 w-3.5" />
+                              <span>Hapus</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
+      </main>
+
+      {/* Add Document Modal */}
+      {showForm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-fade-in"
+          onClick={() => !saving && setShowForm(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl animate-modal-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">
+                  Tambah Dokumen Baru
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Unggah dokumen untuk didistribusikan ke karyawan.
+                </p>
+              </div>
+              <button
+                onClick={() => !saving && setShowForm(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+              >
+                <IconX className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAdd} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Judul Dokumen <span className="text-red-500">*</span>
+                </label>
+                <input
+                  value={judul}
+                  onChange={(e) => {
+                    setJudul(e.target.value);
+                    if (formError) setFormError("");
+                  }}
+                  placeholder="cth: SOP Keselamatan Kerja Area Tambang"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                    Nomor Dokumen
+                  </label>
+                  <input
+                    value={nomor}
+                    onChange={(e) => setNomor(e.target.value)}
+                    placeholder="cth: SOP-HSE-012"
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                    Kategori
+                  </label>
+                  <input
+                    value={kategori}
+                    onChange={(e) => setKategori(e.target.value)}
+                    placeholder="cth: HSE / HR / Operasional"
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Deskripsi / Ringkasan
+                </label>
+                <textarea
+                  value={deskripsi}
+                  onChange={(e) => setDeskripsi(e.target.value)}
+                  placeholder="Jelaskan secara singkat isi atau tujuan dokumen ini..."
+                  rows={3}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Lampiran File (PDF / Dokumen)
+                </label>
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 py-5 text-center transition-colors hover:border-indigo-400 hover:bg-indigo-50/30">
+                  <IconUploadCloud className="h-7 w-7 text-indigo-500 mb-1.5" />
+                  {file ? (
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-medium text-slate-800">
+                        {file.name}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {(file.size / 1024).toFixed(1)} KB • Klik untuk ganti file
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-medium text-slate-700">
+                        Pilih file dari perangkat Anda
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        Disarankan format PDF untuk pratinjau langsung
+                      </p>
+                    </div>
+                  )}
+                  <input
+                    type="file"
+                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {formError && (
+                <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                  <IconAlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowForm(false)}
+                  disabled={saving}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+                >
+                  {saving ? (
+                    <>
+                      <IconSpinner className="h-4 w-4 animate-spin" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : (
+                    <span>Simpan Dokumen</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
+
+      {/* Reader Detail Modal */}
+      {detailDoc && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-fade-in"
+          onClick={() => {
+            setDetailDoc(null);
+            setPembaca(null);
+          }}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl animate-modal-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold text-slate-900 truncate">
+                  {detailDoc.judul}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Daftar status pembacaan karyawan
+                  {detailDoc.nomor_dokumen ? ` • ${detailDoc.nomor_dokumen}` : ""}
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  setDetailDoc(null);
+                  setPembaca(null);
+                }}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+              >
+                <IconX className="h-5 w-5" />
+              </button>
+            </div>
+
+            {loadingPembaca || !pembaca ? (
+              <div className="flex h-64 flex-col items-center justify-center text-slate-500">
+                <IconSpinner className="h-6 w-6 animate-spin text-indigo-600 mb-2" />
+                <p className="text-sm font-medium">Memuat data pembaca...</p>
+              </div>
+            ) : (
+              <>
+                {/* Tabs & Search */}
+                <div className="border-b border-slate-200 bg-slate-50/70 px-6 py-3.5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+                      <button
+                        onClick={() => setPembacaTab("sudah")}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                          pembacaTab === "sudah"
+                            ? "bg-emerald-600 text-white shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        <IconCheckCircle className="h-3.5 w-3.5" />
+                        <span>Sudah Membaca</span>
+                        <span
+                          className={`rounded-full px-1.5 text-[10px] ${
+                            pembacaTab === "sudah"
+                              ? "bg-white/20 text-white"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {pembaca.sudahBaca.length}
+                        </span>
+                      </button>
+
+                      <button
+                        onClick={() => setPembacaTab("belum")}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                          pembacaTab === "belum"
+                            ? "bg-amber-500 text-white shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        <IconClock className="h-3.5 w-3.5" />
+                        <span>Belum Membaca</span>
+                        <span
+                          className={`rounded-full px-1.5 text-[10px] ${
+                            pembacaTab === "belum"
+                              ? "bg-white/20 text-white"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {pembaca.belumBaca.length}
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="relative flex-1 min-w-[180px] max-w-xs">
+                      <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                      <input
+                        value={pembacaSearch}
+                        onChange={(e) => setPembacaSearch(e.target.value)}
+                        placeholder="Cari nama / NRP / dept..."
+                        className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-900 outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* List */}
+                <div className="flex-1 overflow-y-auto divide-y divide-slate-100 px-6">
+                  {filteredReaders.length === 0 ? (
+                    <div className="py-12 text-center text-sm text-slate-500">
+                      {pembacaSearch
+                        ? "Tidak ada karyawan yang sesuai pencarian."
+                        : pembacaTab === "sudah"
+                          ? "Belum ada karyawan yang membaca dokumen ini."
+                          : "Semua karyawan sudah membaca dokumen ini."}
+                    </div>
+                  ) : (
+                    filteredReaders.map((k) => {
+                      const initials = (k.nm_karyawan || k.nrp)
+                        .split(" ")
+                        .slice(0, 2)
+                        .map((s) => s[0])
+                        .join("")
+                        .toUpperCase();
+                      return (
+                        <div
+                          key={k.nrp}
+                          className="flex items-center justify-between gap-3 py-3"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div
+                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                                pembacaTab === "sudah"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : "bg-amber-50 text-amber-700"
+                              }`}
+                            >
+                              {initials}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-slate-900 truncate">
+                                {k.nm_karyawan || "Tanpa Nama"}
+                              </p>
+                              <p className="text-xs text-slate-500 truncate">
+                                NRP {k.nrp}
+                                {k.nm_dept ? ` • ${k.nm_dept}` : ""}
+                                {k.jabatan_karyawan
+                                  ? ` • ${k.jabatan_karyawan}`
+                                  : ""}
+                              </p>
+                            </div>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                              pembacaTab === "sudah"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-amber-50 text-amber-700"
+                            }`}
+                          >
+                            {pembacaTab === "sudah" ? "Sudah" : "Belum"}
+                          </span>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </>
+            )}
+
+            <div className="flex justify-end border-t border-slate-200 bg-slate-50/80 px-6 py-3.5">
+              <button
+                onClick={() => {
+                  setDetailDoc(null);
+                  setPembaca(null);
+                }}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-fade-in"
+          onClick={() => !deleting && setDeleteTarget(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl animate-modal-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
+                <IconTrash className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">
+                  Hapus Dokumen?
+                </h3>
+                <p className="mt-1 text-sm text-slate-500 leading-relaxed">
+                  Dokumen{" "}
+                  <span className="font-semibold text-slate-800">
+                    &ldquo;{deleteTarget.judul}&rdquo;
+                  </span>{" "}
+                  beserta seluruh riwayat pembacaannya akan dihapus permanen.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <button
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                onClick={confirmDelete}
+                disabled={deleting}
+                className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60 cursor-pointer"
+              >
+                {deleting ? (
+                  <>
+                    <IconSpinner className="h-4 w-4 animate-spin" />
+                    <span>Menghapus...</span>
+                  </>
+                ) : (
+                  <span>Ya, Hapus</span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

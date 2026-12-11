@@ -2,69 +2,272 @@
 
 import { useEffect, useState } from "react";
 import type { DocumentRow } from "@/types/db";
+import {
+  IconCheckCircle,
+  IconClock,
+  IconExternalLink,
+  IconFileText,
+  IconSpinner,
+  IconX,
+} from "./Icons";
 
 type Props = {
   dokumen: DocumentRow;
   readAt: string | null;
-  onTandaiBaca: (id: string) => void;
+  onTandaiBaca: (id: string) => Promise<void> | void;
   onClose: () => void;
 };
 
-export default function DokumenDetailModal({ dokumen, readAt, onTandaiBaca, onClose }: Props) {
+export default function DokumenDetailModal({
+  dokumen,
+  readAt,
+  onTandaiBaca,
+  onClose,
+}: Props) {
   const [fileUrl, setFileUrl] = useState<string | null>(null);
+  const [loadingFile, setLoadingFile] = useState(Boolean(dokumen.file_url));
+  const [marking, setMarking] = useState(false);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
 
   useEffect(() => {
     if (!dokumen.file_url) return;
+    let active = true;
     fetch(`/api/dokumen/${dokumen.id}/file`)
       .then((r) => r.json())
-      .then((j) => setFileUrl(j.url ?? null))
-      .catch(() => setFileUrl(null));
+      .then((j) => {
+        if (active) setFileUrl(j.url ?? null);
+      })
+      .catch(() => {
+        if (active) setFileUrl(null);
+      })
+      .finally(() => {
+        if (active) setLoadingFile(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [dokumen.id, dokumen.file_url]);
 
   const isPdf = (dokumen.file_name ?? "").toLowerCase().endsWith(".pdf");
 
+  async function handleMark() {
+    setMarking(true);
+    try {
+      await onTandaiBaca(dokumen.id);
+    } finally {
+      setMarking(false);
+    }
+  }
+
+  const formattedReadAt = readAt
+    ? new Date(readAt).toLocaleString("id-ID", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : null;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
-      <div className="max-h-[90vh] w-full max-w-3xl overflow-auto rounded-2xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start justify-between">
-          <div>
-            <h2 className="text-lg font-semibold">{dokumen.judul}</h2>
-            <p className="text-xs text-zinc-500">
-              {[dokumen.nomor_dokumen, dokumen.kategori].filter(Boolean).join(" • ")}
-            </p>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-fade-in"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-doc-title"
+    >
+      <div
+        className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl animate-modal-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Modal Header */}
+        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+              <IconFileText className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2
+                  id="modal-doc-title"
+                  className="text-lg font-semibold text-slate-900 leading-snug"
+                >
+                  {dokumen.judul}
+                </h2>
+                {dokumen.wajib_baca && (
+                  <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">
+                    Wajib Baca
+                  </span>
+                )}
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                {dokumen.nomor_dokumen && (
+                  <span className="font-mono rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">
+                    {dokumen.nomor_dokumen}
+                  </span>
+                )}
+                {dokumen.kategori && (
+                  <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-medium text-indigo-700">
+                    {dokumen.kategori}
+                  </span>
+                )}
+                {dokumen.created_at && (
+                  <span>
+                    Diunggah{" "}
+                    {new Date(dokumen.created_at).toLocaleDateString("id-ID", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
-          <button onClick={onClose} className="rounded border px-2 py-1 text-sm">✕</button>
+
+          <button
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+            aria-label="Tutup modal"
+          >
+            <IconX className="h-5 w-5" />
+          </button>
         </div>
-        {dokumen.deskripsi && <p className="mt-3 text-sm">{dokumen.deskripsi}</p>}
-        <div className="mt-3">
-          {dokumen.file_url ? (
-            fileUrl ? (
-              isPdf ? (
-                <embed src={fileUrl} type="application/pdf" className="h-[50vh] w-full rounded border" />
+
+        {/* Modal Body */}
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+          {dokumen.deskripsi && (
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                Ringkasan / Deskripsi
+              </p>
+              <p className="text-sm text-slate-700 whitespace-pre-line leading-relaxed">
+                {dokumen.deskripsi}
+              </p>
+            </div>
+          )}
+
+          <div>
+            {dokumen.file_url ? (
+              loadingFile ? (
+                <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-500">
+                  <IconSpinner className="h-6 w-6 animate-spin text-indigo-600 mb-2" />
+                  <p className="text-sm font-medium">Menyiapkan pratinjau dokumen...</p>
+                </div>
+              ) : fileUrl ? (
+                isPdf ? (
+                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                    <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2">
+                      <span className="text-xs font-medium text-slate-600 truncate">
+                        {dokumen.file_name || "Dokumen PDF"}
+                      </span>
+                      <a
+                        href={fileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700"
+                      >
+                        <span>Buka di Tab Baru</span>
+                        <IconExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                    <embed
+                      src={fileUrl}
+                      type="application/pdf"
+                      className="h-[52vh] w-full"
+                    />
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200 text-indigo-600">
+                        <IconFileText className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-slate-900 truncate">
+                          {dokumen.file_name || "Lampiran Dokumen"}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          Klik tombol di sebelah kanan untuk membuka atau mengunduh file
+                        </p>
+                      </div>
+                    </div>
+                    <a
+                      href={fileUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition-colors"
+                    >
+                      <span>Buka / Unduh</span>
+                      <IconExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
+                )
               ) : (
-                <a href={fileUrl} target="_blank" rel="noreferrer" className="text-sm text-blue-600 underline">
-                  Buka / unduh file: {dokumen.file_name}
-                </a>
+                <div className="flex h-36 flex-col items-center justify-center rounded-xl border border-dashed border-red-200 bg-red-50/50 text-red-600">
+                  <p className="text-sm font-medium">Gagal memuat file lampiran.</p>
+                </div>
               )
             ) : (
-              <p className="text-sm text-zinc-500">Menyiapkan preview...</p>
-            )
-          ) : (
-            <p className="text-sm text-zinc-500">Dokumen ini tidak memiliki file lampiran.</p>
-          )}
+              <div className="flex h-32 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/70 text-slate-500">
+                <IconFileText className="h-6 w-6 text-slate-400 mb-1.5" />
+                <p className="text-sm">Dokumen ini tidak memiliki file lampiran.</p>
+              </div>
+            )}
+          </div>
         </div>
-        <div className="mt-4 flex items-center justify-between">
-          <span className={`rounded-full px-2 py-1 text-xs ${readAt ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-800"}`}>
-            {readAt ? `Sudah dibaca` : "Belum dibaca"}
-          </span>
-          {!readAt && (
+
+        {/* Modal Footer */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/80 px-6 py-4">
+          <div>
+            {readAt ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                <IconCheckCircle className="h-4 w-4 text-emerald-600" />
+                <span>Sudah dibaca{formattedReadAt ? ` • ${formattedReadAt}` : ""}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-600/20">
+                <IconClock className="h-4 w-4 text-amber-600" />
+                <span>Belum dibaca</span>
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2.5">
             <button
-              onClick={() => onTandaiBaca(dokumen.id)}
-              className="rounded-lg bg-black px-4 py-2 text-sm text-white"
+              onClick={onClose}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
             >
-              Tandai sudah dibaca
+              Tutup
             </button>
-          )}
+            {!readAt && (
+              <button
+                onClick={handleMark}
+                disabled={marking}
+                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition-all disabled:opacity-60 cursor-pointer"
+              >
+                {marking ? (
+                  <>
+                    <IconSpinner className="h-4 w-4 animate-spin" />
+                    <span>Menyimpan...</span>
+                  </>
+                ) : (
+                  <>
+                    <IconCheckCircle className="h-4 w-4" />
+                    <span>Tandai Sudah Dibaca</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

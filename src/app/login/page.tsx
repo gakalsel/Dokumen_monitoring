@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  IconAlertCircle,
+  IconShieldCheck,
+  IconSpinner,
+} from "@/components/Icons";
 
 export default function LoginPage() {
   const [nrp, setNrp] = useState("");
@@ -39,34 +44,93 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-100 p-4">
-      <form
-        onSubmit={submit}
-        className="w-full max-w-sm rounded-2xl bg-white p-6 shadow"
-      >
-        <h1 className="text-xl font-semibold">Dokumen Monitoring</h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          Masuk dengan NRP karyawan
-        </p>
-        <label className="mt-4 block text-sm font-medium">NRP</label>
-        <input
-          value={nrp}
-          onChange={(e) => setNrp(e.target.value)}
-          placeholder="cth: 1003"
-          className="mt-1 w-full rounded-lg border px-3 py-2 outline-none focus:ring"
-          inputMode="numeric"
-        />
-        {error && (
-          <p className="mt-2 text-sm text-red-600">{error}</p>
-        )}
-        <button
-          type="submit"
-          disabled={loading}
-          className="mt-4 w-full rounded-lg bg-black py-2 text-white disabled:opacity-50"
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-slate-50 px-4 py-12">
+      {/* Subtle decorative background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-100/70 via-slate-50 to-slate-100"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-indigo-400/10 blur-3xl"
+      />
+
+      <div className="relative w-full max-w-md animate-modal-in">
+        {/* Brand header */}
+        <div className="mb-8 flex flex-col items-center text-center">
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/25">
+            <IconShieldCheck className="h-7 w-7" />
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Dokumen Monitor
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-500">
+            Portal distribusi & kepatuhan baca dokumen internal
+          </p>
+        </div>
+
+        {/* Login card */}
+        <form
+          onSubmit={submit}
+          className="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-xl shadow-slate-200/50"
         >
-          {loading ? "Memeriksa..." : "Masuk"}
-        </button>
-      </form>
+          <div className="mb-6">
+            <h2 className="text-lg font-semibold text-slate-900">
+              Masuk ke Akun Anda
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Gunakan Nomor Registrasi Pokok (NRP) karyawan untuk melanjutkan.
+            </p>
+          </div>
+
+          <div>
+            <label
+              htmlFor="nrp-input"
+              className="block text-sm font-medium text-slate-700"
+            >
+              NRP Karyawan
+            </label>
+            <input
+              id="nrp-input"
+              value={nrp}
+              onChange={(e) => {
+                setNrp(e.target.value);
+                if (error) setError("");
+              }}
+              placeholder="Contoh: 1003"
+              autoFocus
+              className="mt-1.5 block w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-all focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+              inputMode="numeric"
+            />
+          </div>
+
+          {error && (
+            <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+              <IconAlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 transition-all hover:bg-indigo-700 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+          >
+            {loading ? (
+              <>
+                <IconSpinner className="h-4 w-4 animate-spin" />
+                <span>Memeriksa NRP...</span>
+              </>
+            ) : (
+              <span>Masuk ke Portal</span>
+            )}
+          </button>
+        </form>
+
+        <p className="mt-6 text-center text-xs text-slate-400">
+          Hubungi admin HR/HSE apabila NRP Anda belum terdaftar di sistem.
+        </p>
+      </div>
     </div>
   );
 }

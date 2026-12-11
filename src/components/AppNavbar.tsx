@@ -1,0 +1,117 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import type { Karyawan } from "@/types/db";
+import { IconBarChart, IconFileText, IconLogOut, IconShieldCheck } from "./Icons";
+
+export default function AppNavbar() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [user, setUser] = useState<Karyawan | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (active && j?.karyawan) setUser(j.karyawan);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/login");
+    router.refresh();
+  }
+
+  const initials = (user?.nm_karyawan || user?.nrp || "U")
+    .split(" ")
+    .slice(0, 2)
+    .map((s) => s[0])
+    .join("")
+    .toUpperCase();
+
+  return (
+    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="flex items-center gap-6">
+          <Link href="/baca" className="flex items-center gap-2.5 group">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-600/20 transition-transform group-hover:scale-105">
+              <IconShieldCheck className="h-5 w-5" />
+            </div>
+            <div className="hidden sm:block">
+              <span className="block text-sm font-bold tracking-tight text-slate-900">
+                Dokumen Monitor
+              </span>
+              <span className="block text-[11px] font-medium text-slate-500">
+                Portal Kepatuhan Internal
+              </span>
+            </div>
+          </Link>
+
+          <nav className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+            <Link
+              href="/baca"
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition-all ${
+                pathname.startsWith("/baca")
+                  ? "bg-white text-indigo-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <IconFileText className="h-4 w-4" />
+              <span>Baca Dokumen</span>
+            </Link>
+            <Link
+              href="/monitoring"
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition-all ${
+                pathname.startsWith("/monitoring")
+                  ? "bg-white text-indigo-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <IconBarChart className="h-4 w-4" />
+              <span>Monitoring</span>
+            </Link>
+          </nav>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {user && (
+            <div className="hidden md:flex items-center gap-2.5 rounded-full border border-slate-200 bg-slate-50/80 py-1 pl-1.5 pr-3">
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">
+                {initials}
+              </div>
+              <div className="leading-tight">
+                <p className="text-xs font-semibold text-slate-800 max-w-[140px] truncate">
+                  {user.nm_karyawan || `NRP ${user.nrp}`}
+                </p>
+                <p className="text-[10px] text-slate-500 max-w-[140px] truncate">
+                  NRP {user.nrp}
+                  {user.nm_dept ? ` • ${user.nm_dept}` : ""}
+                </p>
+              </div>
+            </div>
+          )}
+
+          <button
+            onClick={handleLogout}
+            disabled={loggingOut}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 hover:text-red-600 hover:border-red-200 disabled:opacity-50 cursor-pointer"
+            title="Keluar dari akun"
+          >
+            <IconLogOut className="h-4 w-4" />
+            <span className="hidden sm:inline">{loggingOut ? "Keluar..." : "Keluar"}</span>
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
