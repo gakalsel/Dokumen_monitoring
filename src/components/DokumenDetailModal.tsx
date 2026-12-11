@@ -27,8 +27,10 @@ export default function DokumenDetailModal({
   const [directUrl, setDirectUrl] = useState<string | null>(null);
   const [isImageFile, setIsImageFile] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
-  const [loadingFile, setLoadingFile] = useState(Boolean(dokumen.file_url));
+  const [loadingFile, setLoadingFile] = useState(Boolean(dokumen.file_url || dokumen.drive_file_id));
   const [marking, setMarking] = useState(false);
+  // Naikkan untuk memicu muat ulang manual via tombol "Coba lagi".
+  const [retryKey, setRetryKey] = useState(0);
   // Pernyataan sudah membaca — wajib dicentang sebelum tombol aktif.
   // Di-reset per dokumen via key={dokumen.id} di pemanggil (remount),
   // jadi tidak perlu effect reset di sini.
@@ -46,33 +48,43 @@ export default function DokumenDetailModal({
     if (!dokumen.file_url && !dokumen.drive_file_id) return;
     let active = true;
     const ctl = new AbortController();
-    fetch(`/api/dokumen/${dokumen.id}/file`, { signal: ctl.signal })
-      .then(async (r) => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    // Coba hingga 3x dengan jeda bertambah — kegagalan sesaat (cold start,
+    // jaringan) tidak langsung ditampilkan sebagai error ke user.
+    const MAX_ATTEMPT = 3;
+    const load = async (attempt: number): Promise<void> => {
+      try {
+        const r = await fetch(`/api/dokumen/${dokumen.id}/file`, { signal: ctl.signal });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.error || "Gagal memuat file");
-        return j;
-      })
-      .then((j) => {
-        if (active) {
-          setFileUrl(j.url ?? null);
-          setDirectUrl(j.directUrl ?? null);
-          setIsImageFile(Boolean(j.isImage));
+        if (!r.ok) throw new Error(j.error || `Server merespons ${r.status}`);
+        if (!active) return;
+        setFileUrl(j.url ?? null);
+        if (!j.url) throw new Error("Server tidak mengembalikan URL file");
+        setDirectUrl(j.directUrl ?? null);
+        setIsImageFile(Boolean(j.isImage));
+        setLoadingFile(false);
+      } catch (e) {
+        if (!active || (e as Error).name === "AbortError") return;
+        if (attempt < MAX_ATTEMPT) {
+          timer = setTimeout(() => {
+            if (active) void load(attempt + 1);
+          }, 700 * attempt);
+          return;
         }
-      })
-      .catch((e) => {
-        if (active && (e as Error).name !== "AbortError") {
-          setFileUrl(null);
-          setFileError((e as Error).message || "Gagal memuat file lampiran.");
-        }
-      })
-      .finally(() => {
-        if (active) setLoadingFile(false);
-      });
+        setFileUrl(null);
+        setFileError((e as Error).message || "Gagal memuat file lampiran.");
+        setLoadingFile(false);
+      }
+    };
+    void load(1);
+
     return () => {
       active = false;
+      if (timer) clearTimeout(timer);
       ctl.abort();
     };
-  }, [dokumen.id, dokumen.file_url, dokumen.drive_file_id]);
+  }, [dokumen.id, dokumen.file_url, dokumen.drive_file_id, retryKey]);
 
   const isPdf = (dokumen.file_name ?? "").toLowerCase().endsWith(".pdf");
 
@@ -277,9 +289,21 @@ export default function DokumenDetailModal({
                   </div>
                 )
               ) : (
-                <div className="flex h-36 flex-col items-center justify-center rounded-xl border border-dashed border-red-200 bg-red-50/50 px-4 text-center text-red-600">
+                <div className="flex h-36 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-red-200 bg-red-50/50 px-4 text-center text-red-600">
                   <p className="text-sm font-medium">Gagal memuat file lampiran.</p>
-                  {fileError && <p className="mt-1 text-xs">{fileError}</p>}
+                  {fileError && <p className="text-xs">{fileError}</p>}
+                  <button
+                    onClick={() => {
+                      setFileError(null);
+                      setFileUrl(null);
+                      setDirectUrl(null);
+                      setLoadingFile(true);
+                      setRetryKey((k) => k + 1);
+                    }}
+                    className="mt-1 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                  >
+                    Coba lagi
+                  </button>
                 </div>
               )
             ) : (
