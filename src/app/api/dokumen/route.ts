@@ -17,12 +17,19 @@ export async function GET() {
   const ids = (docs ?? []).map((d) => d.id);
   let counts: Record<string, number> = {};
   if (ids.length > 0) {
-    const { data: reads } = await supabase
-      .from("document_reads")
-      .select("document_id")
-      .in("document_id", ids);
-    for (const r of reads ?? []) {
-      counts[r.document_id] = (counts[r.document_id] ?? 0) + 1;
+    // document_reads bisa >1000 baris: ambil per halaman
+    for (let from = 0; ; from += 1000) {
+      const { data: reads, error: rErr } = await supabase
+        .from("document_reads")
+        .select("document_id")
+        .in("document_id", ids)
+        .range(from, from + 999);
+      if (rErr) break;
+      if (!reads || reads.length === 0) break;
+      for (const r of reads) {
+        counts[r.document_id] = (counts[r.document_id] ?? 0) + 1;
+      }
+      if (reads.length < 1000) break;
     }
   }
 

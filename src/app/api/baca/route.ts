@@ -11,12 +11,20 @@ export async function GET() {
   const { data: docs, error } = await supabase.from("documents").select("*");
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  const { data: reads } = await supabase
-    .from("document_reads")
-    .select("document_id, read_at")
-    .eq("nrp", nrp);
+  // Riwayat 1 user biasanya kecil, tapi tetap ambil per halaman agar aman
+  const allReads: { document_id: string; read_at: string }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data: reads } = await supabase
+      .from("document_reads")
+      .select("document_id, read_at")
+      .eq("nrp", nrp)
+      .range(from, from + 999);
+    if (!reads || reads.length === 0) break;
+    allReads.push(...reads);
+    if (reads.length < 1000) break;
+  }
 
-  const map = new Map((reads ?? []).map((r) => [r.document_id, r.read_at]));
+  const map = new Map(allReads.map((r) => [r.document_id, r.read_at]));
   const rows = (docs ?? [])
     .map((d) => ({ ...d, read_at: map.get(d.id) ?? null }))
     .sort((a, b) => {
