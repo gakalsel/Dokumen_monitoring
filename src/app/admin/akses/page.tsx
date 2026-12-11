@@ -1,0 +1,256 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import AppShell from "@/components/AppShell";
+import LoadingSpinner from "@/components/LoadingSpinner";
+import Toast, { type ToastState } from "@/components/Toast";
+import { IconSearch, IconShieldCheck, IconUsers, IconX } from "@/components/Icons";
+import type { Karyawan } from "@/types/db";
+
+export default function KelolaAksesPage() {
+  const router = useRouter();
+  const [rows, setRows] = useState<Karyawan[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [savingNrp, setSavingNrp] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState>(null);
+
+  function showToast(type: "success" | "error", message: string) {
+    setToast({ type, message });
+    setTimeout(() => setToast(null), 3500);
+  }
+
+  async function load(p = page, search = q, signal?: AbortSignal) {
+    setLoading(true);
+    try {
+      const res = await fetch(
+        `/api/admin/karyawan?q=${encodeURIComponent(search.trim())}&page=${p}&limit=20`,
+        { signal }
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
+          router.replace("/baca");
+          return;
+        }
+        throw new Error(json.error || "Gagal memuat data karyawan");
+      }
+      if (signal?.aborted) return;
+      setRows(json.rows ?? []);
+      setPage(json.page ?? p);
+      setTotalPages(json.totalPages ?? 1);
+      setTotal(json.total ?? 0);
+      setFirstLoadDone(true);
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+      showToast("error", (e as Error).message || "Gagal memuat data karyawan");
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }
+
+  function gotoPage(p: number) {
+    const safe = Math.min(Math.max(1, p), totalPages);
+    setPage(safe);
+    load(safe);
+  }
+
+  // Muat awal + debounce pencarian dalam satu effect (cegah double-fetch)
+  const isFirstQ = useRef(true);
+  useEffect(() => {
+    if (isFirstQ.current) {
+      isFirstQ.current = false;
+      const ctl = new AbortController();
+      load(1, "", ctl.signal);
+      return () => ctl.abort();
+    }
+    const t = setTimeout(() => {
+      setPage(1);
+      load(1, q);
+    }, 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
+
+  async function toggleAdmin(k: Karyawan) {
+    const next = !k.is_admin;
+    if (
+      !next &&
+      !confirm(`Cabut hak admin ${k.nm_karyawan || k.nrp} (${k.nrp})?`)
+    ) {
+      return;
+    }
+    setSavingNrp(k.nrp);
+    try {
+      const res = await fetch("/api/admin/karyawan", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nrp: k.nrp, is_admin: next }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Gagal menyimpan");
+      setRows((prev) => prev.map((r) => (r.nrp === k.nrp ? { ...r, is_admin: next } : r)));
+      showToast(
+        "success",
+        next
+          ? `${k.nrp} sekarang admin`
+          : `Hak admin ${k.nrp} dicabut`
+      );
+    } catch (e) {
+      showToast("error", (e as Error).message || "Gagal menyimpan");
+    } finally {
+      setSavingNrp(null);
+    }
+  }
+
+  const adminCount = rows.filter((r) => r.is_admin).length;
+
+  return (
+    <AppShell>
+      <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+        <div className="mb-5 sm:mb-6">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+            Kelola Akses
+          </h1>
+          <p className="mt-1 text-xs sm:text-sm text-slate-500">
+            Atur siapa saja yang menjadi admin. Admin bisa tambah/hapus dokumen
+            dan melihat daftar pembaca. Karyawan biasa hanya bisa membaca.
+          </p>
+        </div>
+
+        {/* Search */}
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md">
+            <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Cari nama / NRP / dept..."
+              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs outline-none transition-all focus:border-red-500 focus:ring-4 focus:ring-red-500/10"
+            />
+            {q && (
+              <button
+                onClick={() => setQ("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+                aria-label="Hapus pencarian"
+              >
+                <IconX className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+          <span className="text-xs font-medium text-slate-500 hidden sm:inline">
+            {total} karyawan{adminCount > 0 ? ` • ${adminCount} admin di halaman ini` : ""}
+          </span>
+        </div>
+
+        {/* Table */}
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+          {loading && !firstLoadDone ? (
+            <div className="divide-y divide-slate-100">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="flex items-center justify-between gap-4 p-5 animate-pulse">
+                  <div className="space-y-2 flex-1 max-w-sm">
+                    <div className="h-4 w-3/4 rounded bg-slate-200" />
+                    <div className="h-3 w-1/3 rounded bg-slate-100" />
+                  </div>
+                  <div className="h-8 w-20 rounded-full bg-slate-200" />
+                </div>
+              ))}
+            </div>
+          ) : rows.length === 0 && !loading ? (
+            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                <IconUsers className="h-6 w-6" />
+              </div>
+              <p className="text-sm font-semibold text-slate-800">
+                {q ? "Karyawan tidak ditemukan" : "Belum ada data karyawan"}
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="px-6 py-3.5">Karyawan</th>
+                    <th className="px-4 py-3.5 hidden md:table-cell">Dept / Jabatan</th>
+                    <th className="px-6 py-3.5 text-right">Admin</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {rows.map((k) => {
+                    const saving = savingNrp === k.nrp;
+                    return (
+                      <tr key={k.nrp} className="transition-colors hover:bg-slate-50/80">
+                        <td className="px-6 py-4">
+                          <p className="text-sm font-semibold text-slate-900 truncate max-w-[220px]">
+                            {k.nm_karyawan || "Tanpa Nama"}
+                          </p>
+                          <p className="text-xs text-slate-500">NRP {k.nrp}</p>
+                        </td>
+                        <td className="px-4 py-4 text-xs text-slate-500 hidden md:table-cell">
+                          {[k.nm_dept, k.jabatan_karyawan].filter(Boolean).join(" • ") || "-"}
+                        </td>
+                        <td className="px-6 py-4 text-right whitespace-nowrap">
+                          <button
+                            onClick={() => toggleAdmin(k)}
+                            disabled={saving}
+                            role="switch"
+                            aria-checked={k.is_admin}
+                            aria-label={`Jadikan ${k.nrp} ${k.is_admin ? "bukan admin" : "admin"}`}
+                            title={k.is_admin ? "Klik untuk cabut admin" : "Klik untuk jadikan admin"}
+                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer ${
+                              k.is_admin
+                                ? "bg-red-600 text-white shadow-sm hover:bg-red-700"
+                                : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                            }`}
+                          >
+                            <IconShieldCheck className="h-3.5 w-3.5" />
+                            <span>{saving ? "..." : k.is_admin ? "Admin" : "User"}</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {loading && firstLoadDone && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70">
+              <LoadingSpinner size={44} label="Memuat karyawan..." />
+            </div>
+          )}
+          {firstLoadDone && totalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50/80 px-6 py-3">
+              <p className="text-xs text-slate-500">
+                Halaman {page} dari {totalPages} • {total} karyawan
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => gotoPage(page - 1)}
+                  disabled={page <= 1 || loading}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                >
+                  ← Sebelumnya
+                </button>
+                <button
+                  onClick={() => gotoPage(page + 1)}
+                  disabled={page >= totalPages || loading}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                >
+                  Berikutnya →
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+      <Toast toast={toast} onClose={() => setToast(null)} />
+    </AppShell>
+  );
+}

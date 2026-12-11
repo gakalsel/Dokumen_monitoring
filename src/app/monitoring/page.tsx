@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import AppNavbar from "@/components/AppNavbar";
+import { useRouter } from "next/navigation";
+import AppShell from "@/components/AppShell";
 import {
   IconAlertCircle,
   IconBarChart,
@@ -36,6 +37,7 @@ type PembacaResp = {
 };
 
 export default function MonitoringPage() {
+  const router = useRouter();
   const [docs, setDocs] = useState<DocumentRow[]>([]);
   const [totalKaryawan, setTotalKaryawan] = useState(0);
   const [docsPage, setDocsPage] = useState(1);
@@ -110,8 +112,8 @@ export default function MonitoringPage() {
     load(p);
   }
 
-  // Muat awal + ambil peran user (untuk sembunyikan tombol admin).
-  // Satu effect untuk zoek + initial (mountGuard) agar tidak double-fetch.
+  // Muat awal + verifikasi peran: halaman ini khusus admin,
+  // user umum langsung dilempar ke /baca (server juga menolak via 403).
   const isFirstQ = useRef(true);
   useEffect(() => {
     if (isFirstQ.current) {
@@ -119,8 +121,18 @@ export default function MonitoringPage() {
       const ctl = new AbortController();
       load(1, "", ctl.signal);
       fetch("/api/auth/me")
-        .then((r) => r.json())
-        .then((j) => setIsAdmin(Boolean(j.karyawan?.is_admin)))
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (!j?.karyawan) {
+            router.replace("/login");
+            return;
+          }
+          if (!j.karyawan.is_admin) {
+            router.replace("/baca");
+            return;
+          }
+          setIsAdmin(true);
+        })
         .catch(() => {});
       return () => ctl.abort();
     }
@@ -262,9 +274,7 @@ export default function MonitoringPage() {
   }, [pembacaSearch]);
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <AppNavbar />
-
+    <AppShell>
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
         {/* Page Header */}
         <div className="mb-5 sm:mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1028,6 +1038,6 @@ export default function MonitoringPage() {
       )}
 
       <Toast toast={toast} onClose={() => setToast(null)} />
-    </div>
+    </AppShell>
   );
 }
