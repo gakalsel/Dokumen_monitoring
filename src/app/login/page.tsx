@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   IconAlertCircle,
-  IconShieldCheck,
   IconSpinner,
 } from "@/components/Icons";
 
@@ -58,8 +58,14 @@ export default function LoginPage() {
       <div className="relative w-full max-w-md animate-modal-in">
         {/* Brand header */}
         <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/25">
-            <IconShieldCheck className="h-7 w-7" />
+          <div className="mb-4 flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl shadow-lg shadow-indigo-600/25">
+            <Image
+              src="/sirdok-icon.png"
+              alt="Logo SIRDOK"
+              width={64}
+              height={64}
+              priority
+            />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             SIRDOK

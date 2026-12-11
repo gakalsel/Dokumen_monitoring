@@ -1,10 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Karyawan } from "@/types/db";
-import { IconBarChart, IconFileText, IconLogOut, IconShieldCheck } from "./Icons";
+import { IconBarChart, IconFileText, IconLogOut } from "./Icons";
 
 export default function AppNavbar() {
   const pathname = usePathname();
@@ -44,8 +45,14 @@ export default function AppNavbar() {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-6">
           <Link href="/baca" className="flex items-center gap-2.5 group">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-600/20 transition-transform group-hover:scale-105">
-              <IconShieldCheck className="h-5 w-5" />
+            <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl shadow-sm transition-transform group-hover:scale-105">
+              <Image
+                src="/sirdok-icon.png"
+                alt="Logo SIRDOK"
+                width={36}
+                height={36}
+                priority
+              />
             </div>
             <div className="hidden sm:block">
               <span className="block text-sm font-bold tracking-tight text-slate-900">
