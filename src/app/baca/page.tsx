@@ -133,56 +133,56 @@ export default function BacaPage() {
     <div className="min-h-screen bg-slate-50">
       <AppNavbar />
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
         {/* Page Header */}
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <div className="mb-5 sm:mb-6">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
             Baca Dokumen
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-xs sm:text-sm text-slate-500">
             Tinjau dan konfirmasi pembacaan dokumen internal perusahaan Anda.
           </p>
         </div>
 
         {/* Summary KPI Cards */}
-        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Total Dokumen
+        <div className="mb-5 sm:mb-6 grid grid-cols-3 gap-2.5 sm:gap-4">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-3 sm:p-5 shadow-2xs">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">
+                Total
               </span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+              <div className="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
                 <IconFileText className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-slate-900">
+            <p className="mt-1 sm:mt-2 text-lg sm:text-2xl font-bold text-slate-900">
               {loading ? "—" : totalCount}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 hidden sm:block text-xs text-slate-500">
               Dokumen tersedia untuk dibaca
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Sudah Dibaca
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-3 sm:p-5 shadow-2xs">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">
+                Sudah
               </span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+              <div className="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
                 <IconCheckCircle className="h-4 w-4" />
               </div>
             </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <p className="text-2xl font-bold text-slate-900">
+            <div className="mt-1 sm:mt-2 flex items-baseline gap-1.5 sm:gap-2">
+              <p className="text-lg sm:text-2xl font-bold text-slate-900">
                 {loading ? "—" : sudahCount}
               </p>
               {!loading && (
-                <span className="text-xs font-semibold text-emerald-600">
+                <span className="text-[11px] sm:text-xs font-semibold text-emerald-600">
                   ({progressPct}%)
                 </span>
               )}
             </div>
-            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div className="mt-2 sm:mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
               <div
                 className="h-full rounded-full bg-emerald-500 transition-all duration-500"
                 style={{ width: `${progressPct}%` }}
@@ -191,18 +191,18 @@ export default function BacaPage() {
           </div>
 
           <div
-            className={`rounded-2xl border p-5 shadow-2xs transition-colors ${
+            className={`rounded-2xl border p-3 sm:p-5 shadow-2xs transition-colors ${
               !loading && belumCount > 0
                 ? "border-amber-200/80 bg-amber-50/40"
                 : "border-slate-200/80 bg-white"
             }`}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Belum Dibaca
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">
+                Belum
               </span>
               <div
-                className={`flex h-8 w-8 items-center justify-center rounded-lg ${
+                className={`hidden sm:flex h-8 w-8 items-center justify-center rounded-lg ${
                   !loading && belumCount > 0
                     ? "bg-amber-100 text-amber-700"
                     : "bg-slate-100 text-slate-500"
@@ -211,10 +211,10 @@ export default function BacaPage() {
                 <IconClock className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-slate-900">
+            <p className="mt-1 sm:mt-2 text-lg sm:text-2xl font-bold text-slate-900">
               {loading ? "—" : belumCount}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 hidden sm:block text-xs text-slate-500">
               {!loading && belumCount === 0
                 ? "Semua dokumen sudah Anda baca"
                 : "Menunggu konfirmasi baca Anda"}
@@ -224,7 +224,7 @@ export default function BacaPage() {
 
         {/* Search & Filter Toolbar */}
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1 max-w-md">
+          <div className="relative flex-1 sm:max-w-md">
             <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               value={q}
@@ -243,12 +243,12 @@ export default function BacaPage() {
             )}
           </div>
 
-          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
+          <div className="grid grid-cols-3 w-full sm:inline-flex sm:w-auto rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
             {(
               [
-                { key: "semua", label: "Semua", count: totalCount },
-                { key: "belum", label: "Belum Dibaca", count: belumCount },
-                { key: "sudah", label: "Sudah Dibaca", count: sudahCount },
+                { key: "semua", label: "Semua", shortLabel: "Semua", count: totalCount },
+                { key: "belum", label: "Belum Dibaca", shortLabel: "Belum", count: belumCount },
+                { key: "sudah", label: "Sudah Dibaca", shortLabel: "Sudah", count: sudahCount },
               ] as const
             ).map((tab) => {
               const active = filter === tab.key;
@@ -256,13 +256,14 @@ export default function BacaPage() {
                 <button
                   key={tab.key}
                   onClick={() => switchFilter(tab.key)}
-                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3 py-2 sm:py-1.5 text-xs font-medium transition-all cursor-pointer ${
                     active
                       ? "bg-red-600 text-white shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  <span>{tab.label}</span>
+                  <span className="sm:hidden">{tab.shortLabel}</span>
+                  <span className="hidden sm:inline">{tab.label}</span>
                   <span
                     className={`rounded-full px-1.5 py-0.2 text-[10px] font-semibold ${
                       active
@@ -310,88 +311,174 @@ export default function BacaPage() {
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
-              {filtered.map((d) => {
-                const isUnread = !d.read_at;
-                return (
-                  <div
-                    key={d.id}
-                    className={`group flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 transition-colors hover:bg-slate-50/80 ${
-                      isUnread ? "bg-amber-50/25" : ""
-                    }`}
-                  >
-                    <div className="flex items-start gap-3.5 min-w-0">
-                      <div
-                        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                          isUnread
-                            ? "bg-amber-100 text-amber-700"
-                            : "bg-emerald-50 text-emerald-600"
-                        }`}
-                      >
-                        {isUnread ? (
-                          <IconClock className="h-4 w-4" />
-                        ) : (
-                          <IconCheckCircle className="h-4 w-4" />
-                        )}
-                      </div>
-
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            onClick={() => setSelected(d)}
-                            className="text-left text-sm font-semibold text-slate-900 hover:text-red-600 transition-colors cursor-pointer"
+            <>
+              {/* Mobile Card View */}
+              <div className="md:hidden divide-y divide-slate-100">
+                {filtered.map((d) => {
+                  const isUnread = !d.read_at;
+                  return (
+                    <div
+                      key={d.id}
+                      onClick={() => setSelected(d)}
+                      className={`p-4 transition-colors active:bg-slate-50 cursor-pointer ${
+                        isUnread ? "bg-amber-50/30" : "bg-white"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                              isUnread
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-emerald-100 text-emerald-700"
+                            }`}
                           >
-                            {d.judul}
-                          </button>
+                            {isUnread ? (
+                              <IconClock className="h-3 w-3" />
+                            ) : (
+                              <IconCheckCircle className="h-3 w-3" />
+                            )}
+                            <span>{isUnread ? "Belum dibaca" : "Sudah dibaca"}</span>
+                          </span>
                           {d.wajib_baca && (
                             <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">
                               Wajib
                             </span>
                           )}
-                          <span
-                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                              isUnread
-                                ? "bg-amber-100/80 text-amber-800"
-                                : "bg-emerald-100/80 text-emerald-700"
-                            }`}
-                          >
-                            {isUnread ? "Belum dibaca" : "Sudah dibaca"}
-                          </span>
                         </div>
+                        {d.kategori && (
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                            {d.kategori}
+                          </span>
+                        )}
+                      </div>
 
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                      <h3 className="text-sm font-semibold text-slate-900 leading-snug">
+                        {d.judul}
+                      </h3>
+
+                      {(d.nomor_dokumen || d.file_name) && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                           {d.nomor_dokumen && (
                             <span className="font-mono text-slate-600">
                               {d.nomor_dokumen}
                             </span>
                           )}
-                          {d.nomor_dokumen && d.kategori && <span>•</span>}
-                          {d.kategori && <span>{d.kategori}</span>}
+                          {d.nomor_dokumen && d.file_name && <span>•</span>}
                           {d.file_name && (
-                            <>
-                              {(d.nomor_dokumen || d.kategori) && <span>•</span>}
-                              <span className="text-slate-400 truncate max-w-[200px]">
-                                {d.file_name}
-                              </span>
-                            </>
+                            <span className="text-slate-400 truncate max-w-[240px]">
+                              {d.file_name}
+                            </span>
                           )}
                         </div>
+                      )}
+
+                      <div className="mt-3 pt-3 border-t border-slate-100 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelected(d);
+                          }}
+                          className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                            isUnread
+                              ? "bg-red-600 text-white hover:bg-red-700"
+                              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                          }`}
+                        >
+                          <IconEye className="h-3.5 w-3.5" />
+                          <span>{isUnread ? "Baca Dokumen" : "Lihat Detail"}</span>
+                        </button>
                       </div>
                     </div>
+                  );
+                })}
+              </div>
 
-                    <div className="flex items-center gap-2 shrink-0 sm:ml-4">
-                      <button
-                        onClick={() => setSelected(d)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:border-red-200 hover:bg-red-50/40 hover:text-red-600 cursor-pointer"
-                      >
-                        <IconEye className="h-3.5 w-3.5" />
-                        <span>Detail</span>
-                      </button>
+              {/* Desktop / Tablet List View */}
+              <div className="hidden md:block divide-y divide-slate-100">
+                {filtered.map((d) => {
+                  const isUnread = !d.read_at;
+                  return (
+                    <div
+                      key={d.id}
+                      className={`group flex items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-slate-50/80 ${
+                        isUnread ? "bg-amber-50/25" : ""
+                      }`}
+                    >
+                      <div className="flex items-start gap-3.5 min-w-0">
+                        <div
+                          className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                            isUnread
+                              ? "bg-amber-100 text-amber-700"
+                              : "bg-emerald-50 text-emerald-600"
+                          }`}
+                        >
+                          {isUnread ? (
+                            <IconClock className="h-4 w-4" />
+                          ) : (
+                            <IconCheckCircle className="h-4 w-4" />
+                          )}
+                        </div>
+
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              onClick={() => setSelected(d)}
+                              className="text-left text-sm font-semibold text-slate-900 hover:text-red-600 transition-colors cursor-pointer"
+                            >
+                              {d.judul}
+                            </button>
+                            {d.wajib_baca && (
+                              <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">
+                                Wajib
+                              </span>
+                            )}
+                            <span
+                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                isUnread
+                                  ? "bg-amber-100/80 text-amber-800"
+                                  : "bg-emerald-100/80 text-emerald-700"
+                              }`}
+                            >
+                              {isUnread ? "Belum dibaca" : "Sudah dibaca"}
+                            </span>
+                          </div>
+
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                            {d.nomor_dokumen && (
+                              <span className="font-mono text-slate-600">
+                                {d.nomor_dokumen}
+                              </span>
+                            )}
+                            {d.nomor_dokumen && d.kategori && <span>•</span>}
+                            {d.kategori && <span>{d.kategori}</span>}
+                            {d.file_name && (
+                              <>
+                                {(d.nomor_dokumen || d.kategori) && <span>•</span>}
+                                <span className="text-slate-400 truncate max-w-[200px]">
+                                  {d.file_name}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0 ml-4">
+                        <button
+                          onClick={() => setSelected(d)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:border-red-200 hover:bg-red-50/40 hover:text-red-600 cursor-pointer"
+                        >
+                          <IconEye className="h-3.5 w-3.5" />
+                          <span>Detail</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            </>
           )}
           {/* Overlay spinner tengah saat ganti halaman/cari/filter */}
           {loading && firstLoadDone && (
@@ -403,11 +490,11 @@ export default function BacaPage() {
 
         {/* Pagination */}
         {firstLoadDone && totalPages > 1 && (
-          <div className="mt-4 flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-6 py-3 shadow-2xs">
-            <p className="text-xs text-slate-500">
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3 sm:px-6 shadow-2xs">
+            <p className="text-center sm:text-left text-xs text-slate-500">
               Halaman {page} dari {totalPages} • {totalDocs} dokumen
             </p>
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2">
               <button
                 onClick={() => gotoPage(page - 1)}
                 disabled={page <= 1 || loading}
@@ -429,6 +516,7 @@ export default function BacaPage() {
 
       {selected && (
         <DokumenDetailModal
+          key={selected.id}
           dokumen={selected}
           readAt={selected.read_at}
           onClose={() => setSelected(null)}

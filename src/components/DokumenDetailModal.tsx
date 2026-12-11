@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import type { DocumentRow } from "@/types/db";
 import {
   IconCheckCircle,
-  IconClock,
   IconExternalLink,
   IconFileText,
   IconSpinner,
@@ -30,6 +29,10 @@ export default function DokumenDetailModal({
   const [fileError, setFileError] = useState<string | null>(null);
   const [loadingFile, setLoadingFile] = useState(Boolean(dokumen.file_url));
   const [marking, setMarking] = useState(false);
+  // Pernyataan sudah membaca — wajib dicentang sebelum tombol aktif.
+  // Di-reset per dokumen via key={dokumen.id} di pemanggil (remount),
+  // jadi tidak perlu effect reset di sini.
+  const [ack, setAck] = useState(false);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -94,18 +97,18 @@ export default function DokumenDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-fade-in"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/60 p-0 sm:p-4 backdrop-blur-xs animate-fade-in"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-doc-title"
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl animate-modal-in"
+        className="flex max-h-[92vh] sm:max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl border border-slate-200 bg-white shadow-2xl animate-modal-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
+        <div className="flex items-start justify-between gap-3 sm:gap-4 border-b border-slate-200 px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="flex items-start gap-3.5 min-w-0">
             <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
               <IconFileText className="h-5 w-5" />
@@ -159,7 +162,7 @@ export default function DokumenDetailModal({
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5 space-y-4">
           {dokumen.deskripsi && (
             <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
@@ -222,8 +225,30 @@ export default function DokumenDetailModal({
                     <embed
                       src={fileUrl}
                       type="application/pdf"
-                      className="h-[52vh] w-full"
+                      className="hidden sm:block h-[52vh] w-full"
                     />
+                    <div className="sm:hidden flex flex-col items-center justify-center gap-3 p-6 text-center bg-slate-50">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-600">
+                        <IconFileText className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">
+                          Pratinjau PDF di Perangkat Mobile
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          Ketuk tombol di bawah untuk membaca dokumen PDF di layar penuh.
+                        </p>
+                      </div>
+                      <a
+                        href={fileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 transition-colors"
+                      >
+                        <span>Buka Dokumen PDF</span>
+                        <IconExternalLink className="h-4 w-4" />
+                      </a>
+                    </div>
                   </div>
                 ) : (
                   <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -275,10 +300,25 @@ export default function DokumenDetailModal({
                 <span>Sudah dibaca{formattedReadAt ? ` • ${formattedReadAt}` : ""}</span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-600/20">
-                <IconClock className="h-4 w-4 text-amber-600" />
-                <span>Belum dibaca</span>
-              </span>
+              <label
+                htmlFor={`ack-${dokumen.id}`}
+                className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left transition-colors hover:border-red-300 has-checked:border-red-500 has-checked:bg-red-50/60"
+              >
+                <input
+                  id={`ack-${dokumen.id}`}
+                  type="checkbox"
+                  checked={ack}
+                  onChange={(e) => setAck(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-red-600"
+                />
+                <span className="text-xs leading-relaxed text-slate-700">
+                  Saya menyatakan sudah membaca dan memahami dokumen{" "}
+                  <span className="font-semibold text-slate-900">
+                    &ldquo;{dokumen.judul}&rdquo;
+                  </span>{" "}
+                  ini.
+                </span>
+              </label>
             )}
           </div>
 
@@ -292,8 +332,9 @@ export default function DokumenDetailModal({
             {!readAt && (
               <button
                 onClick={handleMark}
-                disabled={marking}
-                className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-red-600/20 hover:bg-red-700 transition-all disabled:opacity-60 cursor-pointer"
+                disabled={marking || !ack}
+                title={!ack ? "Centang pernyataan sudah membaca terlebih dahulu" : undefined}
+                className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-red-600/20 hover:bg-red-700 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 {marking ? (
                   <>

@@ -265,14 +265,14 @@ export default function MonitoringPage() {
     <div className="min-h-screen bg-slate-50">
       <AppNavbar />
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
         {/* Page Header */}
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-5 sm:mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               Monitoring Dokumen — SIRDOK
             </h1>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-xs sm:text-sm text-slate-500">
               Kelola dokumen internal dan pantau tingkat kepatuhan baca karyawan.
             </p>
           </div>
@@ -282,7 +282,7 @@ export default function MonitoringPage() {
                 setFormError("");
                 setShowForm(true);
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-red-600/20 transition-all hover:bg-red-700 active:scale-[0.99] cursor-pointer"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-red-600/20 transition-all hover:bg-red-700 active:scale-[0.99] cursor-pointer"
             >
               <IconPlus className="h-4 w-4" />
               <span>Tambah Dokumen</span>
@@ -291,54 +291,54 @@ export default function MonitoringPage() {
         </div>
 
         {/* KPI Cards */}
-        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Total Dokumen
+        <div className="mb-5 sm:mb-6 grid grid-cols-3 gap-2.5 sm:gap-4">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-3 sm:p-5 shadow-2xs">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">
+                Dokumen
               </span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 text-red-600">
+              <div className="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 text-red-600">
                 <IconFileText className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-slate-900">
+            <p className="mt-1 sm:mt-2 text-lg sm:text-2xl font-bold text-slate-900">
               {loading ? "—" : docsTotal}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 hidden sm:block text-xs text-slate-500">
               Dokumen aktif dipantau
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Total Karyawan
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-3 sm:p-5 shadow-2xs">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">
+                Karyawan
               </span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+              <div className="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
                 <IconUsers className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-slate-900">
+            <p className="mt-1 sm:mt-2 text-lg sm:text-2xl font-bold text-slate-900">
               {loading ? "—" : totalKaryawan}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 hidden sm:block text-xs text-slate-500">
               Target pembaca terdaftar
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Rata-rata Kepatuhan
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-3 sm:p-5 shadow-2xs">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">
+                Kepatuhan
               </span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+              <div className="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
                 <IconBarChart className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-slate-900">
+            <p className="mt-1 sm:mt-2 text-lg sm:text-2xl font-bold text-slate-900">
               {loading ? "—" : `${avgCompliance}%`}
             </p>
-            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div className="mt-2 sm:mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
               <div
                 className="h-full rounded-full bg-emerald-500 transition-all duration-500"
                 style={{ width: `${avgCompliance}%` }}
@@ -349,7 +349,7 @@ export default function MonitoringPage() {
 
         {/* Search Bar */}
         <div className="mb-4 flex items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-md">
+          <div className="relative flex-1 sm:max-w-md">
             <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               value={q}
@@ -404,101 +404,177 @@ export default function MonitoringPage() {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  <tr>
-                    <th className="px-6 py-3.5">Dokumen</th>
-                    <th className="px-4 py-3.5">Kategori</th>
-                    <th className="px-4 py-3.5">Sudah Membaca</th>
-                    <th className="px-6 py-3.5 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {docs.map((d) => {
-                    const totalBaca = d.total_baca ?? 0;
+            <>
+              {/* Mobile Card View */}
+              <div className="md:hidden divide-y divide-slate-100">
+                {docs.map((d) => {
+                  const totalBaca = d.total_baca ?? 0;
 
-                    return (
-                      <tr
-                        key={d.id}
-                        className="transition-colors hover:bg-slate-50/80"
-                      >
-                        <td className="px-6 py-4">
+                  return (
+                    <div key={d.id} className="p-4 space-y-3 bg-white">
+                      <div className="flex items-start justify-between gap-2">
+                        <button
+                          onClick={() => openDetail(d)}
+                          className="text-left text-sm font-semibold text-slate-900 hover:text-red-600 transition-colors cursor-pointer leading-snug"
+                        >
+                          {d.judul}
+                        </button>
+                        {d.kategori && (
+                          <span className="shrink-0 rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                            {d.kategori}
+                          </span>
+                        )}
+                      </div>
+
+                      {(d.nomor_dokumen || d.file_name) && (
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                          {d.nomor_dokumen && (
+                            <span className="font-mono text-slate-600">
+                              {d.nomor_dokumen}
+                            </span>
+                          )}
+                          {d.nomor_dokumen && d.file_name && <span>•</span>}
+                          {d.file_name && (
+                            <span className="text-slate-400 truncate max-w-[240px]">
+                              {d.file_name}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      <div>
+                        {totalBaca > 0 ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                            <IconCheckCircle className="h-3.5 w-3.5 text-emerald-600" />
+                            <span>{totalBaca.toLocaleString("id-ID")} sudah membaca</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">
+                            <span>Belum ada pembaca</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className={`grid gap-2 pt-2 border-t border-slate-100 ${isAdmin ? "grid-cols-2" : "grid-cols-1"}`}>
+                        <button
+                          onClick={() => openDetail(d)}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:border-red-200 hover:bg-red-50/40 hover:text-red-600 cursor-pointer"
+                        >
+                          <IconEye className="h-3.5 w-3.5" />
+                          <span>Pembaca</span>
+                        </button>
+                        {isAdmin && (
                           <button
-                            onClick={() => openDetail(d)}
-                            className="text-left font-semibold text-slate-900 hover:text-red-600 transition-colors cursor-pointer"
+                            onClick={() => setDeleteTarget(d)}
+                            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-medium text-red-600 shadow-2xs transition-colors hover:bg-red-50 cursor-pointer"
                           >
-                            {d.judul}
+                            <IconTrash className="h-3.5 w-3.5" />
+                            <span>Hapus</span>
                           </button>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                            {d.nomor_dokumen && (
-                              <span className="font-mono text-slate-600">
-                                {d.nomor_dokumen}
-                              </span>
-                            )}
-                            {d.file_name && (
-                              <span className="text-slate-400 truncate max-w-[220px]">
-                                • {d.file_name}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-4 py-4">
-                          {d.kategori ? (
-                            <span className="inline-flex items-center rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
-                              {d.kategori}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-slate-400">—</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-4">
-                          {totalBaca > 0 ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
-                              <IconCheckCircle className="h-3.5 w-3.5 text-emerald-600" />
-                              <span>{totalBaca.toLocaleString("id-ID")} sudah membaca</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">
-                              <span>Belum ada pembaca</span>
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-6 py-4 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-2">
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop / Tablet Table View */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="px-6 py-3.5">Dokumen</th>
+                      <th className="px-4 py-3.5">Kategori</th>
+                      <th className="px-4 py-3.5">Sudah Membaca</th>
+                      <th className="px-6 py-3.5 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {docs.map((d) => {
+                      const totalBaca = d.total_baca ?? 0;
+
+                      return (
+                        <tr
+                          key={d.id}
+                          className="transition-colors hover:bg-slate-50/80"
+                        >
+                          <td className="px-6 py-4">
                             <button
                               onClick={() => openDetail(d)}
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:border-red-200 hover:bg-red-50/40 hover:text-red-600 cursor-pointer"
+                              className="text-left font-semibold text-slate-900 hover:text-red-600 transition-colors cursor-pointer"
                             >
-                              <IconEye className="h-3.5 w-3.5" />
-                              <span>Pembaca</span>
+                              {d.judul}
                             </button>
-                            {isAdmin && (
-                              <button
-                                onClick={() => setDeleteTarget(d)}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 shadow-2xs transition-colors hover:bg-red-50 cursor-pointer"
-                              >
-                                <IconTrash className="h-3.5 w-3.5" />
-                                <span>Hapus</span>
-                              </button>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                              {d.nomor_dokumen && (
+                                <span className="font-mono text-slate-600">
+                                  {d.nomor_dokumen}
+                                </span>
+                              )}
+                              {d.file_name && (
+                                <span className="text-slate-400 truncate max-w-[220px]">
+                                  • {d.file_name}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-4 py-4">
+                            {d.kategori ? (
+                              <span className="inline-flex items-center rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                                {d.kategori}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-slate-400">—</span>
                             )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          </td>
+                          <td className="px-4 py-4">
+                            {totalBaca > 0 ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                                <IconCheckCircle className="h-3.5 w-3.5 text-emerald-600" />
+                                <span>{totalBaca.toLocaleString("id-ID")} sudah membaca</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">
+                                <span>Belum ada pembaca</span>
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                onClick={() => openDetail(d)}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:border-red-200 hover:bg-red-50/40 hover:text-red-600 cursor-pointer"
+                              >
+                                <IconEye className="h-3.5 w-3.5" />
+                                <span>Pembaca</span>
+                              </button>
+                              {isAdmin && (
+                                <button
+                                  onClick={() => setDeleteTarget(d)}
+                                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 shadow-2xs transition-colors hover:bg-red-50 cursor-pointer"
+                                >
+                                  <IconTrash className="h-3.5 w-3.5" />
+                                  <span>Hapus</span>
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
 
           {/* Pagination */}
           {firstLoadDone && docsTotalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50/80 px-6 py-3">
-              <p className="text-xs text-slate-500">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-slate-200 bg-slate-50/80 px-4 py-3 sm:px-6">
+              <p className="text-center sm:text-left text-xs text-slate-500">
                 Halaman {docsPage} dari {docsTotalPages} • {docsTotal} dokumen
               </p>
-              <div className="flex items-center gap-2">
+              <div className="grid grid-cols-2 sm:flex items-center gap-2">
                 <button
                   onClick={() => gotoDocsPage(docsPage - 1)}
                   disabled={docsPage <= 1 || loading}
