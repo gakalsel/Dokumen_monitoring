@@ -20,9 +20,17 @@ import {
 import Toast, { type ToastState } from "@/components/Toast";
 import type { DocumentRow, Karyawan } from "@/types/db";
 
-type PembacaDetail = {
-  sudahBaca: Karyawan[];
-  belumBaca: Karyawan[];
+type PembacaRow = Karyawan & { read_at?: string };
+
+type PembacaResp = {
+  rows: PembacaRow[];
+  sudahCount: number;
+  belumCount: number;
+  totalKaryawan: number;
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
 };
 
 export default function MonitoringPage() {
@@ -42,9 +50,14 @@ export default function MonitoringPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
-  // Reader Detail Drawer/Modal
+  // Reader Detail Drawer/Modal (pagination server-side: 50/halaman)
   const [detailDoc, setDetailDoc] = useState<DocumentRow | null>(null);
-  const [pembaca, setPembaca] = useState<PembacaDetail | null>(null);
+  const [pembacaRows, setPembacaRows] = useState<PembacaRow[]>([]);
+  const [sudahCount, setSudahCount] = useState(0);
+  const [belumCount, setBelumCount] = useState(0);
+  const [pembacaPage, setPembacaPage] = useState(1);
+  const [pembacaTotalPages, setPembacaTotalPages] = useState(1);
+  const [pembacaTotal, setPembacaTotal] = useState(0);
   const [loadingPembaca, setLoadingPembaca] = useState(false);
   const [pembacaTab, setPembacaTab] = useState<"sudah" | "belum">("sudah");
   const [pembacaSearch, setPembacaSearch] = useState("");
@@ -145,7 +158,7 @@ export default function MonitoringPage() {
       }
       if (detailDoc?.id === deleteTarget.id) {
         setDetailDoc(null);
-        setPembaca(null);
+        setPembacaRows([]);
       }
       setDeleteTarget(null);
       showToast("success", "Dokumen berhasil dihapus");
@@ -157,25 +170,66 @@ export default function MonitoringPage() {
     }
   }
 
-  async function openDetail(doc: DocumentRow) {
-    setDetailDoc(doc);
-    setPembaca(null);
-    setPembacaTab("sudah");
-    setPembacaSearch("");
+  async function loadPembaca(
+    docId: string,
+    tab: "sudah" | "belum",
+    search: string,
+    page: number
+  ) {
     setLoadingPembaca(true);
     try {
-      const res = await fetch(`/api/dokumen/${doc.id}/pembaca`);
-      const json = await res.json();
-      setPembaca({
-        sudahBaca: json.sudahBaca ?? [],
-        belumBaca: json.belumBaca ?? [],
-      });
+      const res = await fetch(
+        `/api/dokumen/${docId}/pembaca?tab=${tab}&q=${encodeURIComponent(search.trim())}&page=${page}&limit=50`
+      );
+      const json: PembacaResp = await res.json();
+      if (!res.ok) throw new Error(json as unknown as string);
+      setPembacaRows(json.rows ?? []);
+      setSudahCount(json.sudahCount ?? 0);
+      setBelumCount(json.belumCount ?? 0);
+      setPembacaPage(json.page ?? page);
+      setPembacaTotalPages(json.totalPages ?? 1);
+      setPembacaTotal(json.total ?? 0);
     } catch {
       showToast("error", "Gagal memuat daftar pembaca");
+      setPembacaRows([]);
     } finally {
       setLoadingPembaca(false);
     }
   }
+
+  async function openDetail(doc: DocumentRow) {
+    setDetailDoc(doc);
+    setPembacaRows([]);
+    setPembacaTab("sudah");
+    setPembacaSearch("");
+    setPembacaPage(1);
+    loadPembaca(doc.id, "sudah", "", 1);
+  }
+
+  function switchPembacaTab(tab: "sudah" | "belum") {
+    if (!detailDoc || tab === pembacaTab) return;
+    setPembacaTab(tab);
+    setPembacaPage(1);
+    loadPembaca(detailDoc.id, tab, pembacaSearch, 1);
+  }
+
+  function gotoPembacaPage(page: number) {
+    if (!detailDoc) return;
+    const p = Math.min(Math.max(1, page), pembacaTotalPages);
+    setPembacaPage(p);
+    loadPembaca(detailDoc.id, pembacaTab, pembacaSearch, p);
+  }
+
+  // Debounce pencarian: reset ke halaman 1 setelah 350ms berhenti mengetik
+  useEffect(() => {
+    if (!detailDoc) return;
+    const t = setTimeout(() => {
+      setPembacaPage(1);
+      loadPembaca(detailDoc.id, pembacaTab, pembacaSearch, 1);
+    }, 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pembacaSearch]);
 
   const filteredDocs = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -195,18 +249,6 @@ export default function MonitoringPage() {
     );
     return Math.round(sumPct / docs.length);
   }, [docs, totalKaryawan]);
-
-  const filteredReaders = useMemo(() => {
-    if (!pembaca) return [];
-    const list = pembacaTab === "sudah" ? pembaca.sudahBaca : pembaca.belumBaca;
-    const query = pembacaSearch.trim().toLowerCase();
-    if (!query) return list;
-    return list.filter((k) =>
-      `${k.nrp} ${k.nm_karyawan ?? ""} ${k.nm_dept ?? ""} ${k.jabatan_karyawan ?? ""}`
-        .toLowerCase()
-        .includes(query)
-    );
-  }, [pembaca, pembacaTab, pembacaSearch]);
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -610,7 +652,7 @@ export default function MonitoringPage() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-fade-in"
           onClick={() => {
             setDetailDoc(null);
-            setPembaca(null);
+            setPembacaRows([]);
           }}
           role="dialog"
           aria-modal="true"
@@ -632,7 +674,7 @@ export default function MonitoringPage() {
               <button
                 onClick={() => {
                   setDetailDoc(null);
-                  setPembaca(null);
+                  setPembacaRows([]);
                 }}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
               >
@@ -640,145 +682,161 @@ export default function MonitoringPage() {
               </button>
             </div>
 
-            {loadingPembaca || !pembaca ? (
-              <div className="flex h-64 flex-col items-center justify-center text-slate-500">
-                <IconSpinner className="h-6 w-6 animate-spin text-indigo-600 mb-2" />
-                <p className="text-sm font-medium">Memuat data pembaca...</p>
+            {/* Tabs & Search */}
+            <div className="border-b border-slate-200 bg-slate-50/70 px-6 py-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+                  <button
+                    onClick={() => switchPembacaTab("sudah")}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                      pembacaTab === "sudah"
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <IconCheckCircle className="h-3.5 w-3.5" />
+                    <span>Sudah Membaca</span>
+                    <span
+                      className={`rounded-full px-1.5 text-[10px] ${
+                        pembacaTab === "sudah"
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {sudahCount}
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={() => switchPembacaTab("belum")}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                      pembacaTab === "belum"
+                        ? "bg-amber-500 text-white shadow-xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <IconClock className="h-3.5 w-3.5" />
+                    <span>Belum Membaca</span>
+                    <span
+                      className={`rounded-full px-1.5 text-[10px] ${
+                        pembacaTab === "belum"
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {belumCount}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="relative flex-1 min-w-[180px] max-w-xs">
+                  <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    value={pembacaSearch}
+                    onChange={(e) => setPembacaSearch(e.target.value)}
+                    placeholder="Cari nama / NRP / dept..."
+                    className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-900 outline-none focus:border-indigo-500"
+                  />
+                </div>
               </div>
-            ) : (
-              <>
-                {/* Tabs & Search */}
-                <div className="border-b border-slate-200 bg-slate-50/70 px-6 py-3.5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
-                      <button
-                        onClick={() => setPembacaTab("sudah")}
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                          pembacaTab === "sudah"
-                            ? "bg-emerald-600 text-white shadow-xs"
-                            : "text-slate-600 hover:text-slate-900"
-                        }`}
-                      >
-                        <IconCheckCircle className="h-3.5 w-3.5" />
-                        <span>Sudah Membaca</span>
-                        <span
-                          className={`rounded-full px-1.5 text-[10px] ${
-                            pembacaTab === "sudah"
-                              ? "bg-white/20 text-white"
-                              : "bg-slate-100 text-slate-600"
-                          }`}
-                        >
-                          {pembaca.sudahBaca.length}
-                        </span>
-                      </button>
+            </div>
 
-                      <button
-                        onClick={() => setPembacaTab("belum")}
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                          pembacaTab === "belum"
-                            ? "bg-amber-500 text-white shadow-xs"
-                            : "text-slate-600 hover:text-slate-900"
-                        }`}
-                      >
-                        <IconClock className="h-3.5 w-3.5" />
-                        <span>Belum Membaca</span>
-                        <span
-                          className={`rounded-full px-1.5 text-[10px] ${
-                            pembacaTab === "belum"
-                              ? "bg-white/20 text-white"
-                              : "bg-slate-100 text-slate-600"
-                          }`}
-                        >
-                          {pembaca.belumBaca.length}
-                        </span>
-                      </button>
-                    </div>
-
-                    <div className="relative flex-1 min-w-[180px] max-w-xs">
-                      <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                      <input
-                        value={pembacaSearch}
-                        onChange={(e) => setPembacaSearch(e.target.value)}
-                        placeholder="Cari nama / NRP / dept..."
-                        className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-900 outline-none focus:border-indigo-500"
-                      />
-                    </div>
-                  </div>
+            {/* List */}
+            <div className="flex-1 overflow-y-auto divide-y divide-slate-100 px-6">
+              {loadingPembaca ? (
+                <div className="flex h-64 flex-col items-center justify-center text-slate-500">
+                  <IconSpinner className="h-6 w-6 animate-spin text-indigo-600 mb-2" />
+                  <p className="text-sm font-medium">Memuat data pembaca...</p>
                 </div>
-
-                {/* List */}
-                <div className="flex-1 overflow-y-auto divide-y divide-slate-100 px-6">
-                  {filteredReaders.length === 0 ? (
-                    <div className="py-12 text-center text-sm text-slate-500">
-                      {pembacaSearch
-                        ? "Tidak ada karyawan yang sesuai pencarian."
-                        : pembacaTab === "sudah"
-                          ? "Belum ada karyawan yang membaca dokumen ini."
-                          : "Semua karyawan sudah membaca dokumen ini."}
-                    </div>
-                  ) : (
-                    filteredReaders.map((k) => {
-                      const initials = (k.nm_karyawan || k.nrp)
-                        .split(" ")
-                        .slice(0, 2)
-                        .map((s) => s[0])
-                        .join("")
-                        .toUpperCase();
-                      return (
+              ) : pembacaRows.length === 0 ? (
+                <div className="py-12 text-center text-sm text-slate-500">
+                  {pembacaSearch
+                    ? "Tidak ada karyawan yang sesuai pencarian."
+                    : pembacaTab === "sudah"
+                      ? "Belum ada karyawan yang membaca dokumen ini."
+                      : "Semua karyawan sudah membaca dokumen ini."}
+                </div>
+              ) : (
+                pembacaRows.map((k) => {
+                  const initials = (k.nm_karyawan || k.nrp)
+                    .split(" ")
+                    .slice(0, 2)
+                    .map((s) => s[0])
+                    .join("")
+                    .toUpperCase();
+                  return (
+                    <div
+                      key={k.nrp}
+                      className="flex items-center justify-between gap-3 py-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
                         <div
-                          key={k.nrp}
-                          className="flex items-center justify-between gap-3 py-3"
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                            pembacaTab === "sudah"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-amber-50 text-amber-700"
+                          }`}
                         >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div
-                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                                pembacaTab === "sudah"
-                                  ? "bg-emerald-50 text-emerald-700"
-                                  : "bg-amber-50 text-amber-700"
-                              }`}
-                            >
-                              {initials}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium text-slate-900 truncate">
-                                {k.nm_karyawan || "Tanpa Nama"}
-                              </p>
-                              <p className="text-xs text-slate-500 truncate">
-                                NRP {k.nrp}
-                                {k.nm_dept ? ` • ${k.nm_dept}` : ""}
-                                {k.jabatan_karyawan
-                                  ? ` • ${k.jabatan_karyawan}`
-                                  : ""}
-                              </p>
-                            </div>
-                          </div>
-                          <span
-                            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                              pembacaTab === "sudah"
-                                ? "bg-emerald-50 text-emerald-700"
-                                : "bg-amber-50 text-amber-700"
-                            }`}
-                          >
-                            {pembacaTab === "sudah" ? "Sudah" : "Belum"}
-                          </span>
+                          {initials}
                         </div>
-                      );
-                    })
-                  )}
-                </div>
-              </>
-            )}
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-slate-900 truncate">
+                            {k.nm_karyawan || "Tanpa Nama"}
+                          </p>
+                          <p className="text-xs text-slate-500 truncate">
+                            NRP {k.nrp}
+                            {k.nm_dept ? ` • ${k.nm_dept}` : ""}
+                            {k.jabatan_karyawan
+                              ? ` • ${k.jabatan_karyawan}`
+                              : ""}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                          pembacaTab === "sudah"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-amber-50 text-amber-700"
+                        }`}
+                      >
+                        {pembacaTab === "sudah" ? "Sudah" : "Belum"}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
 
-            <div className="flex justify-end border-t border-slate-200 bg-slate-50/80 px-6 py-3.5">
-              <button
-                onClick={() => {
-                  setDetailDoc(null);
-                  setPembaca(null);
-                }}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-              >
-                Tutup
-              </button>
+            {/* Pagination */}
+            <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50/80 px-6 py-3">
+              <p className="text-xs text-slate-500">
+                Halaman {pembacaPage} dari {pembacaTotalPages} • {pembacaTotal} data
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => gotoPembacaPage(pembacaPage - 1)}
+                  disabled={pembacaPage <= 1 || loadingPembaca}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                >
+                  ← Sebelumnya
+                </button>
+                <button
+                  onClick={() => gotoPembacaPage(pembacaPage + 1)}
+                  disabled={pembacaPage >= pembacaTotalPages || loadingPembaca}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                >
+                  Berikutnya →
+                </button>
+                <button
+                  onClick={() => {
+                    setDetailDoc(null);
+                    setPembacaRows([]);
+                  }}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Tutup
+                </button>
+              </div>
             </div>
           </div>
         </div>

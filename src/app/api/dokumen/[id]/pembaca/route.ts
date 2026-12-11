@@ -1,74 +1,112 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
-const PAGE = 1000;
 const KARYAWAN_COLS =
   "nrp,nm_karyawan,nm_dept,nm_perusahaan,jabatan_karyawan,posisi_karyawan";
 
-async function fetchAllKaryawan(supabase: ReturnType<typeof supabaseAdmin>) {
-  const all: Record<string, unknown>[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase
-      .from("karyawan")
-      .select(KARYAWAN_COLS)
-      .order("nrp", { ascending: true })
-      .range(from, from + PAGE - 1);
-    if (error) throw new Error(error.message);
-    if (!data || data.length === 0) break;
-    all.push(...data);
-    if (data.length < PAGE) break;
-  }
-  return all as {
-    nrp: string;
-    nm_karyawan: string | null;
-    nm_dept: string | null;
-    nm_perusahaan: string | null;
-    jabatan_karyawan: string | null;
-    posisi_karyawan: string | null;
-  }[];
+function getParams(url: string) {
+  const u = new URL(url);
+  const tab = u.searchParams.get("tab") === "belum" ? "belum" : "sudah";
+  const q = (u.searchParams.get("q") ?? "").trim().slice(0, 50);
+  const page = Math.max(1, Number(u.searchParams.get("page") ?? 1) || 1);
+  const limit = Math.min(
+    100,
+    Math.max(10, Number(u.searchParams.get("limit") ?? 50) || 50)
+  );
+  return { tab, q, page, limit };
 }
 
-async function fetchAllReads(
-  supabase: ReturnType<typeof supabaseAdmin>,
-  documentId: string
-) {
-  const all: { nrp: string; read_at: string }[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase
-      .from("document_reads")
-      .select("nrp, read_at")
-      .eq("document_id", documentId)
-      .range(from, from + PAGE - 1);
-    if (error) throw new Error(error.message);
-    if (!data || data.length === 0) break;
-    all.push(...data);
-    if (data.length < PAGE) break;
-  }
-  return all;
-}
-
-export async function GET(
-  _req: Request,
-  ctx: RouteContext<"/api/dokumen/[id]/pembaca">
-) {
+export async function GET(req: Request, ctx: RouteContext<"/api/dokumen/[id]/pembaca">) {
   const { id } = await ctx.params;
+  const { tab, q, page, limit } = getParams(req.url);
   const supabase = supabaseAdmin();
+  const from = (page - 1) * limit;
+  const to = from + limit - 1;
 
   try {
-    const [reads, all] = await Promise.all([
-      fetchAllReads(supabase, id),
-      fetchAllKaryawan(supabase),
+    // Hitungan ringan untuk badge tab (tanpa narik baris)
+    const [{ count: totalKaryawan }, { count: sudahCount }] = await Promise.all([
+      supabase.from("karyawan").select("*", { count: "exact", head: true }),
+      supabase
+        .from("document_reads")
+        .select("*", { count: "exact", head: true })
+        .eq("document_id", id),
     ]);
+    const total = totalKaryawan ?? 0;
+    const sudah = sudahCount ?? 0;
+    const belum = Math.max(0, total - sudah);
 
-    const readNrps = new Set(reads.map((r) => r.nrp));
-    const sudahBaca = all.filter((k) => readNrps.has(k.nrp));
-    const belumBaca = all.filter((k) => !readNrps.has(k.nrp));
+    if (tab === "sudah") {
+      // Daftar pembaca + biodata (join), halaman per halaman
+      let query = supabase
+        .from("document_reads")
+        .select(`nrp, read_at, karyawan!inner(${KARYAWAN_COLS})`, { count: "exact" })
+        .eq("document_id", id)
+        .order("read_at", { ascending: false })
+        .range(from, to);
+      if (q) {
+        const like = `%${q}%`;
+        query = query.or(
+          `nrp.ilike.${like},karyawan.nm_karyawan.ilike.${like},karyawan.nm_dept.ilike.${like}`
+        );
+      }
+      const { data, error, count } = await query;
+      if (error) throw new Error(error.message);
+      const rows = (data ?? []).map((r) => ({
+        ...(r.karyawan as object),
+        read_at: r.read_at,
+      }));
+      return NextResponse.json({
+        rows,
+        sudahCount: sudah,
+        belumCount: belum,
+        totalKaryawan: total,
+        page,
+        limit,
+        total: count ?? sudah,
+        totalPages: Math.max(1, Math.ceil((count ?? sudah) / limit)),
+      });
+    }
 
+    // Tab "belum": karyawan yang NRP-nya TIDAK ada di daftar pembaca
+    // Ambil dulu NRP pembaca (ringan: 1 kolom). Dokumen internal: anggap < 2000 pembaca.
+    const readNrps: string[] = [];
+    for (let f = 0; ; f += 1000) {
+      const { data, error } = await supabase
+        .from("document_reads")
+        .select("nrp")
+        .eq("document_id", id)
+        .range(f, f + 999);
+      if (error) throw new Error(error.message);
+      if (!data || data.length === 0) break;
+      readNrps.push(...data.map((r) => r.nrp));
+      if (data.length < 1000) break;
+      if (readNrps.length > 5000) break; // pengaman URL
+    }
+
+    let query = supabase
+      .from("karyawan")
+      .select(KARYAWAN_COLS, { count: "exact" })
+      .order("nm_karyawan", { ascending: true })
+      .range(from, to);
+    if (readNrps.length > 0 && readNrps.length <= 5000) {
+      query = query.not("nrp", "in", `(${readNrps.join(",")})`);
+    }
+    if (q) {
+      const like = `%${q}%`;
+      query = query.or(`nrp.ilike.${like},nm_karyawan.ilike.${like},nm_dept.ilike.${like}`);
+    }
+    const { data, error, count } = await query;
+    if (error) throw new Error(error.message);
     return NextResponse.json({
-      sudahBaca,
-      belumBaca,
-      totalBaca: sudahBaca.length,
-      totalKaryawan: all.length,
+      rows: data ?? [],
+      sudahCount: sudah,
+      belumCount: belum,
+      totalKaryawan: total,
+      page,
+      limit,
+      total: count ?? belum,
+      totalPages: Math.max(1, Math.ceil((count ?? belum) / limit)),
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Gagal memuat pembaca";
