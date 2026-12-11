@@ -2,34 +2,51 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
-export async function GET() {
+export async function GET(req: Request) {
   const supabase = supabaseAdmin();
-  const { data: docs, error } = await supabase
+  const u = new URL(req.url);
+  const q = (u.searchParams.get("q") ?? "").trim().slice(0, 100);
+  const page = Math.max(1, Number(u.searchParams.get("page") ?? 1) || 1);
+  const limit = Math.min(
+    100,
+    Math.max(5, Number(u.searchParams.get("limit") ?? 20) || 20)
+  );
+  const from = (page - 1) * limit;
+  const to = from + limit - 1;
+
+  let query = supabase
     .from("documents")
-    .select("*")
-    .order("created_at", { ascending: false });
+    .select("*", { count: "exact" })
+    .order("created_at", { ascending: false })
+    .range(from, to);
+  if (q) {
+    const like = `%${q}%`;
+    query = query.or(
+      `judul.ilike.${like},nomor_dokumen.ilike.${like},kategori.ilike.${like}`
+    );
+  }
+  const { data: docs, error, count } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  const { count: totalKaryawan } = await supabase
-    .from("karyawan")
-    .select("*", { count: "exact", head: true });
+  const [{ count: totalKaryawan }, { count: totalReads }, { count: totalDocs }] =
+    await Promise.all([
+      supabase.from("karyawan").select("*", { count: "exact", head: true }),
+      supabase.from("document_reads").select("*", { count: "exact", head: true }),
+      supabase.from("documents").select("*", { count: "exact", head: true }),
+    ]);
+  const kCount = totalKaryawan ?? 0;
+  const dCount = totalDocs ?? 0;
 
+  // Hitung progres hanya untuk dokumen di halaman ini (1 query kecil)
   const ids = (docs ?? []).map((d) => d.id);
   let counts: Record<string, number> = {};
   if (ids.length > 0) {
-    // document_reads bisa >1000 baris: ambil per halaman
-    for (let from = 0; ; from += 1000) {
-      const { data: reads, error: rErr } = await supabase
-        .from("document_reads")
-        .select("document_id")
-        .in("document_id", ids)
-        .range(from, from + 999);
-      if (rErr) break;
-      if (!reads || reads.length === 0) break;
-      for (const r of reads) {
-        counts[r.document_id] = (counts[r.document_id] ?? 0) + 1;
-      }
-      if (reads.length < 1000) break;
+    const { data: reads } = await supabase
+      .from("document_reads")
+      .select("document_id")
+      .in("document_id", ids);
+    for (const r of reads ?? []) {
+      counts[r.document_id] = (counts[r.document_id] ?? 0) + 1;
     }
   }
 
@@ -37,7 +54,20 @@ export async function GET() {
     ...d,
     total_baca: counts[d.id] ?? 0,
   }));
-  return NextResponse.json({ dokumen: result, totalKaryawan: totalKaryawan ?? 0 });
+  const total = q ? (count ?? 0) : dCount;
+  return NextResponse.json({
+    dokumen: result,
+    totalKaryawan: kCount,
+    page,
+    limit,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+    // Rata-rata kepatuhan global (ringan: 2 query count)
+    avgCompliance:
+      dCount > 0 && kCount > 0
+        ? Math.min(100, Math.round(((totalReads ?? 0) / (dCount * kCount)) * 100))
+        : 0,
+  });
 }
 
 export async function POST(req: Request) {

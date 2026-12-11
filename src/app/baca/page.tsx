@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import AppNavbar from "@/components/AppNavbar";
 import DokumenDetailModal from "@/components/DokumenDetailModal";
 import {
@@ -22,6 +22,11 @@ export default function BacaPage() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"semua" | "belum" | "sudah">("semua");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalDocs, setTotalDocs] = useState(0);
+  const [sudahCount, setSudahCount] = useState(0);
+  const [belumCount, setBelumCount] = useState(0);
   const [selected, setSelected] = useState<Row | null>(null);
   const [markingId, setMarkingId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
@@ -31,26 +36,53 @@ export default function BacaPage() {
     setTimeout(() => setToast(null), 3500);
   }
 
+  async function load(p = page, search = q, status = filter) {
+    setLoading(true);
+    try {
+      const res = await fetch(
+        `/api/baca?q=${encodeURIComponent(search.trim())}&status=${status}&page=${p}&limit=20`
+      );
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal memuat");
+      setRows(json.dokumen ?? []);
+      setPage(json.page ?? p);
+      setTotalPages(json.totalPages ?? 1);
+      setTotalDocs(json.totalDocs ?? 0);
+      setSudahCount(json.sudahCount ?? 0);
+      setBelumCount(json.belumCount ?? 0);
+    } catch {
+      showToast("error", "Gagal memuat daftar dokumen");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function gotoPage(p: number) {
+    const safe = Math.min(Math.max(1, p), totalPages);
+    setPage(safe);
+    load(safe);
+  }
+
+  function switchFilter(status: "semua" | "belum" | "sudah") {
+    setFilter(status);
+    setPage(1);
+    load(1, q, status);
+  }
+
   useEffect(() => {
-    let active = true;
-    fetch("/api/baca")
-      .then((res) => res.json())
-      .then((json) => {
-        if (active) setRows(json.dokumen ?? []);
-      })
-      .catch(() => {
-        if (active) {
-          setToast({ type: "error", message: "Gagal memuat daftar dokumen" });
-          setTimeout(() => setToast(null), 3500);
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+    load(1, "", "semua");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Debounce pencarian
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setPage(1);
+      load(1, q, filter);
+    }, 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
 
   async function tandaiBaca(id: string) {
     setMarkingId(id);
@@ -61,9 +93,14 @@ export default function BacaPage() {
         return;
       }
       const now = new Date().toISOString();
+      // Update optimistis + sesuaikan badge
       setRows((prev) =>
-        prev.map((r) => (r.id === id ? { ...r, read_at: now } : r))
+        prev.map((r) => (r.id === id && !r.read_at ? { ...r, read_at: now } : r))
       );
+      setSudahCount((c) => c + 1);
+      setBelumCount((c) => Math.max(0, c - 1));
+      // Kalau lagi di tab "belum", barisnya tidak cocok lagi → muat ulang
+      if (filter === "belum") load(page, q, filter);
       setSelected((s) => (s && s.id === id ? { ...s, read_at: now } : s));
       showToast("success", "Dokumen berhasil ditandai sudah dibaca");
     } catch {
@@ -73,27 +110,10 @@ export default function BacaPage() {
     }
   }
 
-  const totalCount = rows.length;
-  const sudahCount = useMemo(() => rows.filter((r) => r.read_at).length, [rows]);
-  const belumCount = totalCount - sudahCount;
+  const totalCount = totalDocs;
   const progressPct = totalCount > 0 ? Math.round((sudahCount / totalCount) * 100) : 0;
 
-  const filtered = useMemo(() => {
-    const query = q.trim().toLowerCase();
-    return rows.filter((r) => {
-      if (filter === "belum" && r.read_at) return false;
-      if (filter === "sudah" && !r.read_at) return false;
-      if (
-        query &&
-        !`${r.judul} ${r.nomor_dokumen ?? ""} ${r.kategori ?? ""}`
-          .toLowerCase()
-          .includes(query)
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [rows, q, filter]);
+  const filtered = rows;
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -221,7 +241,7 @@ export default function BacaPage() {
               return (
                 <button
                   key={tab.key}
-                  onClick={() => setFilter(tab.key)}
+                  onClick={() => switchFilter(tab.key)}
                   className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
                     active
                       ? "bg-indigo-600 text-white shadow-xs"
@@ -376,6 +396,31 @@ export default function BacaPage() {
             </div>
           )}
         </div>
+
+        {/* Pagination */}
+        {!loading && totalPages > 1 && (
+          <div className="mt-4 flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-6 py-3 shadow-2xs">
+            <p className="text-xs text-slate-500">
+              Halaman {page} dari {totalPages} • {totalDocs} dokumen
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => gotoPage(page - 1)}
+                disabled={page <= 1}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+              >
+                ← Sebelumnya
+              </button>
+              <button
+                onClick={() => gotoPage(page + 1)}
+                disabled={page >= totalPages}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+              >
+                Berikutnya →
+              </button>
+            </div>
+          </div>
+        )}
       </main>
 
       {selected && (

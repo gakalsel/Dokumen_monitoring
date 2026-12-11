@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import AppNavbar from "@/components/AppNavbar";
 import {
   IconAlertCircle,
@@ -36,6 +36,10 @@ type PembacaResp = {
 export default function MonitoringPage() {
   const [docs, setDocs] = useState<DocumentRow[]>([]);
   const [totalKaryawan, setTotalKaryawan] = useState(0);
+  const [docsPage, setDocsPage] = useState(1);
+  const [docsTotalPages, setDocsTotalPages] = useState(1);
+  const [docsTotal, setDocsTotal] = useState(0);
+  const [avgCompliance, setAvgCompliance] = useState(0);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [toast, setToast] = useState<ToastState>(null);
@@ -71,13 +75,19 @@ export default function MonitoringPage() {
     setTimeout(() => setToast(null), 3500);
   }
 
-  async function load() {
+  async function load(page = docsPage, search = q) {
     setLoading(true);
     try {
-      const res = await fetch("/api/dokumen");
+      const res = await fetch(
+        `/api/dokumen?q=${encodeURIComponent(search.trim())}&page=${page}&limit=20`
+      );
       const json = await res.json();
       setDocs(json.dokumen ?? []);
       setTotalKaryawan(json.totalKaryawan ?? 0);
+      setDocsPage(json.page ?? page);
+      setDocsTotalPages(json.totalPages ?? 1);
+      setDocsTotal(json.total ?? 0);
+      setAvgCompliance(json.avgCompliance ?? 0);
     } catch {
       showToast("error", "Gagal memuat data monitoring");
     } finally {
@@ -85,29 +95,26 @@ export default function MonitoringPage() {
     }
   }
 
+  function gotoDocsPage(page: number) {
+    const p = Math.min(Math.max(1, page), docsTotalPages);
+    setDocsPage(p);
+    load(p);
+  }
+
   useEffect(() => {
-    let active = true;
-    fetch("/api/dokumen")
-      .then((res) => res.json())
-      .then((json) => {
-        if (active) {
-          setDocs(json.dokumen ?? []);
-          setTotalKaryawan(json.totalKaryawan ?? 0);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setToast({ type: "error", message: "Gagal memuat data monitoring" });
-          setTimeout(() => setToast(null), 3500);
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+    load(1, "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Debounce pencarian dokumen: reset ke halaman 1
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDocsPage(1);
+      load(1, q);
+    }, 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -137,7 +144,8 @@ export default function MonitoringPage() {
       setFile(null);
       setShowForm(false);
       showToast("success", "Dokumen baru berhasil ditambahkan");
-      load();
+      setDocsPage(1);
+      load(1);
     } catch {
       setFormError("Terjadi kesalahan saat menyimpan dokumen");
     } finally {
@@ -162,7 +170,9 @@ export default function MonitoringPage() {
       }
       setDeleteTarget(null);
       showToast("success", "Dokumen berhasil dihapus");
-      load();
+      // Kalau halaman jadi kosong (hapus item terakhir), mundur 1 halaman
+      if (docs.length <= 1 && docsPage > 1) gotoDocsPage(docsPage - 1);
+      else load();
     } catch {
       showToast("error", "Terjadi kesalahan saat menghapus");
     } finally {
@@ -231,25 +241,6 @@ export default function MonitoringPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pembacaSearch]);
 
-  const filteredDocs = useMemo(() => {
-    const query = q.trim().toLowerCase();
-    if (!query) return docs;
-    return docs.filter((d) =>
-      `${d.judul} ${d.nomor_dokumen ?? ""} ${d.kategori ?? ""}`
-        .toLowerCase()
-        .includes(query)
-    );
-  }, [docs, q]);
-
-  const avgCompliance = useMemo(() => {
-    if (docs.length === 0 || totalKaryawan === 0) return 0;
-    const sumPct = docs.reduce(
-      (acc, d) => acc + Math.min(100, ((d.total_baca ?? 0) / totalKaryawan) * 100),
-      0
-    );
-    return Math.round(sumPct / docs.length);
-  }, [docs, totalKaryawan]);
-
   return (
     <div className="min-h-screen bg-slate-50">
       <AppNavbar />
@@ -289,7 +280,7 @@ export default function MonitoringPage() {
               </div>
             </div>
             <p className="mt-2 text-2xl font-bold text-slate-900">
-              {loading ? "—" : docs.length}
+              {loading ? "—" : docsTotal}
             </p>
             <p className="mt-1 text-xs text-slate-500">
               Dokumen aktif dipantau
@@ -355,7 +346,8 @@ export default function MonitoringPage() {
             )}
           </div>
           <span className="text-xs font-medium text-slate-500 hidden sm:inline">
-            Menampilkan {filteredDocs.length} dari {docs.length} dokumen
+            Menampilkan {docs.length} dari {docsTotal} dokumen • Halaman{" "}
+            {docsPage} dari {docsTotalPages}
           </span>
         </div>
 
@@ -375,7 +367,7 @@ export default function MonitoringPage() {
                 </div>
               ))}
             </div>
-          ) : filteredDocs.length === 0 ? (
+          ) : docs.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
               <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
                 <IconFileText className="h-6 w-6" />
@@ -401,7 +393,7 @@ export default function MonitoringPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredDocs.map((d) => {
+                  {docs.map((d) => {
                     const totalBaca = d.total_baca ?? 0;
                     const pct =
                       totalKaryawan > 0
@@ -489,6 +481,31 @@ export default function MonitoringPage() {
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {/* Pagination */}
+          {!loading && docsTotalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50/80 px-6 py-3">
+              <p className="text-xs text-slate-500">
+                Halaman {docsPage} dari {docsTotalPages} • {docsTotal} dokumen
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => gotoDocsPage(docsPage - 1)}
+                  disabled={docsPage <= 1}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                >
+                  ← Sebelumnya
+                </button>
+                <button
+                  onClick={() => gotoDocsPage(docsPage + 1)}
+                  disabled={docsPage >= docsTotalPages}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                >
+                  Berikutnya →
+                </button>
+              </div>
             </div>
           )}
         </div>
