@@ -35,6 +35,7 @@ export async function uploadToDrive(
     requestBody: { name, parents: [folderId] },
     media: { mimeType, body: Readable.from(buffer) },
     fields: "id, webViewLink",
+    supportsAllDrives: true,
   });
   const fileId = created.data.id;
   if (!fileId) throw new Error("Drive tidak mengembalikan file ID");
@@ -43,6 +44,7 @@ export async function uploadToDrive(
   await drive.permissions.create({
     fileId,
     requestBody: { type: "anyone", role: "reader" },
+    supportsAllDrives: true,
   });
 
   return { fileId, webViewLink: created.data.webViewLink ?? null };
