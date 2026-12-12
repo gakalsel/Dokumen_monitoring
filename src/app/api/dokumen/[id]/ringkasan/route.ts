@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/guards";
+import { selectDocuments } from "@/lib/targeting";
 
 /**
  * Ringkasan kepatuhan 1 dokumen untuk grafik (khusus admin).
@@ -17,11 +18,14 @@ export async function GET(
   const { id } = await ctx.params;
   const supabase = supabaseAdmin();
 
-  const { data: doc, error: dErr } = await supabase
-    .from("documents")
-    .select("id, judul, target_depts, target_perusahaan")
-    .eq("id", id)
-    .single();
+  const { data: doc, error: dErr } = await selectDocuments(
+    "id, judul, target_depts, target_perusahaan",
+    async (cols) =>
+      (await supabase.from("documents").select(cols).eq("id", id).single()) as {
+        data: { id: string; judul: string; target_depts: unknown; target_perusahaan?: unknown } | null;
+        error: { message?: string } | null;
+      }
+  );
   if (dErr || !doc) {
     return NextResponse.json({ error: "Dokumen tidak ditemukan" }, { status: 404 });
   }

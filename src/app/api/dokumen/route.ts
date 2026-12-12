@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { requireAdmin, getSessionUser, sanitizeLike } from "@/lib/guards";
+import { selectDocuments, isMissingColumnError } from "@/lib/targeting";
 import { uploadToDrive, isDriveConfigured } from "@/lib/gdrive";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -35,10 +36,14 @@ export async function GET(req: Request) {
   const accessMap = new Map<string, Targets>();
   {
     for (let f = 0; ; f += 1000) {
-      const { data, error: aErr } = await supabase
-        .from("documents")
-        .select("id, target_depts, target_perusahaan")
-        .range(f, f + 999);
+      const { data, error: aErr } = await selectDocuments(
+        "id, target_depts, target_perusahaan",
+        async (cols) =>
+          (await supabase.from("documents").select(cols).range(f, f + 999)) as {
+            data: { id: string; target_depts: unknown; target_perusahaan?: unknown }[] | null;
+            error: { message?: string } | null;
+          }
+      );
       if (aErr) return NextResponse.json({ error: aErr.message }, { status: 500 });
       if (!data || data.length === 0) break;
       for (const d of data) {
@@ -267,11 +272,24 @@ export async function POST(req: Request) {
     }
   }
 
-  const { data, error } = await supabase
+  const baseRow = { judul, nomor_dokumen, kategori, deskripsi, file_url, file_name, drive_file_id, created_by_nrp: nrp };
+  let ins = await supabase
     .from("documents")
-    .insert({ judul, nomor_dokumen, kategori, deskripsi, file_url, file_name, drive_file_id, target_depts, target_perusahaan, created_by_nrp: nrp })
+    .insert({ ...baseRow, target_depts, target_perusahaan })
     .select()
     .single();
+  // Fallback bila kolom target_* belum ada di database (migrasi belum jalan):
+  // simpan tanpa target (artinya: semua boleh) agar upload tidak gagal total.
+  if (ins.error && isMissingColumnError(ins.error, "target_perusahaan")) {
+    ins = await supabase.from("documents").insert(baseRow).select().single();
+  } else if (ins.error && isMissingColumnError(ins.error, "target_depts")) {
+    ins = await supabase
+      .from("documents")
+      .insert({ ...baseRow, target_perusahaan })
+      .select()
+      .single();
+  }
+  const { data, error } = ins;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({
     dokumen: data,

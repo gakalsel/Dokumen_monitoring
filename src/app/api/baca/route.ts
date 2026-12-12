@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { getSessionUser, sanitizeLike } from "@/lib/guards";
+import { selectDocuments } from "@/lib/targeting";
 
 // Kolom ringan untuk daftar (tanpa deskripsi). Urutan unread-first
 // dihitung di memori dari id + read_at agar tidak narik full rows.
@@ -39,11 +40,18 @@ export async function GET(req: Request) {
   };
   const allDocs: DocLite[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data: docs, error } = await supabase
-      .from("documents")
-      .select(LIST_COLS)
-      .order("created_at", { ascending: false })
-      .range(from, from + 999);
+    const { data: docs, error } = await selectDocuments(
+      LIST_COLS,
+      async (cols) =>
+        (await supabase
+          .from("documents")
+          .select(cols)
+          .order("created_at", { ascending: false })
+          .range(from, from + 999)) as {
+          data: DocLite[] | null;
+          error: { message?: string } | null;
+        }
+    );
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     if (!docs || docs.length === 0) break;
     allDocs.push(...(docs as DocLite[]));
