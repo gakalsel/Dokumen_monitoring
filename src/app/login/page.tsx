@@ -34,6 +34,13 @@ export default function LoginPage() {
         setError(json.error || "Login gagal");
         return;
       }
+      // Simpan profil ke cache sesi agar sidebar langsung tampil benar
+      // tanpa menunggu fetch /me (mencegah flicker menu).
+      try {
+        if (json.karyawan) {
+          window.sessionStorage.setItem("sirdok_user", JSON.stringify(json.karyawan));
+        }
+      } catch {}
       router.push("/baca");
       router.refresh();
     } catch {

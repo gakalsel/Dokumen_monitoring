@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import AppShell from "@/components/AppShell";
 import DokumenDetailModal from "@/components/DokumenDetailModal";
 import {
   IconCheckCircle,
@@ -130,7 +129,7 @@ export default function BacaPage() {
   const filtered = rows;
 
   return (
-    <AppShell>
+    <>
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
         {/* Page Header */}
         <div className="mb-5 sm:mb-6">
@@ -523,6 +522,6 @@ export default function BacaPage() {
       )}
 
       <Toast toast={toast} onClose={() => setToast(null)} />
-    </AppShell>
+    </>
   );
 }

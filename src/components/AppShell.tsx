@@ -37,10 +37,24 @@ const NAV_ITEMS = [
   },
 ];
 
+const SESSION_USER_KEY = "sirdok_user";
+
+function readCachedUser(): Karyawan | null {
+  try {
+    if (typeof window === "undefined") return null;
+    const raw = window.sessionStorage.getItem(SESSION_USER_KEY);
+    return raw ? (JSON.parse(raw) as Karyawan) : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [user, setUser] = useState<Karyawan | null>(null);
+  // Inisialisasi dari cache sesi: menu langsung benar di render pertama,
+  // tidak menunggu /api/auth/me (sumber flicker menu admin).
+  const [user, setUser] = useState<Karyawan | null>(readCachedUser);
   const [loggingOut, setLoggingOut] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -50,7 +64,18 @@ export default function AppShell({ children }: { children: ReactNode }) {
     fetch("/api/auth/me")
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (active && j?.karyawan) setUser(j.karyawan);
+        if (!active) return;
+        if (j?.karyawan) {
+          setUser(j.karyawan);
+          try {
+            window.sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(j.karyawan));
+          } catch {}
+        } else {
+          setUser(null);
+          try {
+            window.sessionStorage.removeItem(SESSION_USER_KEY);
+          } catch {}
+        }
       })
       .catch(() => {});
     return () => {
@@ -68,6 +93,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   async function handleLogout() {
     setLoggingOut(true);
+    try {
+      window.sessionStorage.removeItem(SESSION_USER_KEY);
+    } catch {}
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
     router.refresh();

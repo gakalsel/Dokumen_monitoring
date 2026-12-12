@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import AppShell from "@/components/AppShell";
 import {
   IconAlertCircle,
   IconBarChart,
@@ -129,6 +128,13 @@ export default function MonitoringPage() {
       isFirstQ.current = false;
       const ctl = new AbortController();
       load(1, "", ctl.signal);
+      // Panaskan daftar dept di background agar form tambah langsung siap.
+      fetch("/api/departemen")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (j?.departemen) setDeptOptions(j.departemen);
+        })
+        .catch(() => {});
       fetch("/api/auth/me")
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => {
@@ -292,7 +298,7 @@ export default function MonitoringPage() {
   }, [pembacaSearch]);
 
   return (
-    <AppShell>
+    <>
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
         {/* Page Header */}
         <div className="mb-5 sm:mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1187,6 +1193,6 @@ export default function MonitoringPage() {
       )}
 
       <Toast toast={toast} onClose={() => setToast(null)} />
-    </AppShell>
+    </>
   );
 }

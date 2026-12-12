@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import AppShell from "@/components/AppShell";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Toast, { type ToastState } from "@/components/Toast";
 import { IconSearch, IconShieldCheck, IconUsers, IconX } from "@/components/Icons";
@@ -111,7 +110,7 @@ export default function KelolaAksesPage() {
   const adminCount = rows.filter((r) => r.is_admin).length;
 
   return (
-    <AppShell>
+    <>
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
         <div className="mb-5 sm:mb-6">
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
@@ -251,6 +250,6 @@ export default function KelolaAksesPage() {
         </div>
       </main>
       <Toast toast={toast} onClose={() => setToast(null)} />
-    </AppShell>
+    </>
   );
 }
