@@ -1,6 +1,5 @@
 export type Karyawan = {
   nrp: string;
-  site_id: string | null;
   id_isafe: string | null;
   source_data: string | null;
   nm_karyawan: string | null;

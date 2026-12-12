@@ -1,7 +1,7 @@
 -- Dokumen Monitoring schema (MVP)
 create table if not exists public.karyawan (
   nrp text primary key,
-  site_id text, id_isafe text, source_data text,
+  id_isafe text, source_data text,
   nm_karyawan text, nik_ktp text, email_karyawan text,
   nm_perusahaan text, convert_perusahaan text, partner_type text,
   nm_dept text, jabatan_karyawan text, posisi_karyawan text,

@@ -16,7 +16,6 @@ function loadRows() {
   return records
     .map((r) => ({
       nrp: String(r.nrp ?? "").trim(),
-      site_id: String(r.site_id ?? "").trim() || null,
       id_isafe: String(r.id_isafe ?? "").trim() || null,
       source_data: String(r.source_data ?? "").trim() || null,
       nm_karyawan: String(r.nm_karyawan ?? "").trim() || null,

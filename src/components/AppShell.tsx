@@ -179,19 +179,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        {/* Sidebar Bottom Info */}
-        {!collapsed && (
-          <div className="border-t border-white/10 p-4">
-            <div className="rounded-xl bg-white/10 px-3.5 py-2.5 backdrop-blur-xs">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-red-100/90 truncate">
-                {user?.site_id || user?.nm_dept || "Portal Internal"}
-              </p>
-              <p className="mt-0.5 text-[10px] text-red-100/70 truncate">
-                {user?.nm_perusahaan || "Kepatuhan Baca Dokumen"}
-              </p>
-            </div>
-          </div>
-        )}
       </aside>
 
       {/* Main Content Column */}
