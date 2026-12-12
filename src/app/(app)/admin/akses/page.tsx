@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Toast, { type ToastState } from "@/components/Toast";
-import { IconSearch, IconShieldCheck, IconUsers, IconX } from "@/components/Icons";
+import { IconAlertCircle, IconSearch, IconShieldCheck, IconUploadCloud, IconUsers, IconX } from "@/components/Icons";
 import type { Karyawan } from "@/types/db";
 
 export default function KelolaAksesPage() {
@@ -109,17 +109,71 @@ export default function KelolaAksesPage() {
 
   const adminCount = rows.filter((r) => r.is_admin).length;
 
+  // Import CSV karyawan
+  const [showImport, setShowImport] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState("");
+  const [importResult, setImportResult] = useState<{
+    totalBaris: number;
+    imported: number;
+    skipped: number;
+    gagal: number;
+    errors: string[];
+  } | null>(null);
+
+  async function handleImport(e: React.FormEvent) {
+    e.preventDefault();
+    setImportError("");
+    setImportResult(null);
+    if (!importFile) {
+      setImportError("Pilih file CSV terlebih dahulu.");
+      return;
+    }
+    setImporting(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", importFile);
+      const res = await fetch("/api/admin/karyawan/import", { method: "POST", body: fd });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Import gagal");
+      setImportResult(json);
+      setImportFile(null);
+      showToast("success", `Import selesai: ${json.imported} data masuk, ${json.skipped} dilewati.`);
+      setPage(1);
+      load(1, q);
+    } catch (err) {
+      setImportError((err as Error).message || "Import gagal");
+    } finally {
+      setImporting(false);
+    }
+  }
+
   return (
     <>
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
-        <div className="mb-5 sm:mb-6">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-            Kelola Akses
-          </h1>
-          <p className="mt-1 text-xs sm:text-sm text-slate-500">
-            Atur siapa saja yang menjadi admin. Admin bisa tambah/hapus dokumen
-            dan melihat daftar pembaca. Karyawan biasa hanya bisa membaca.
-          </p>
+        <div className="mb-5 sm:mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+              Kelola Akses
+            </h1>
+            <p className="mt-1 text-xs sm:text-sm text-slate-500">
+              Atur siapa saja yang menjadi admin. Admin bisa tambah/hapus dokumen
+              dan melihat daftar pembaca. Karyawan biasa hanya bisa membaca.
+            </p>
+          </div>
+          <button
+            onClick={() => {
+              setImportFile(null);
+              setImportError("");
+              setImportResult(null);
+              setShowImport(true);
+            }}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-blue-800 active:scale-[0.99] cursor-pointer shrink-0"
+          >
+            <IconUploadCloud className="h-4 w-4" />
+            <span>Import CSV</span>
+          </button>
         </div>
 
         {/* Search */}
@@ -249,6 +303,123 @@ export default function KelolaAksesPage() {
           )}
         </div>
       </main>
+
+      {/* Modal Import CSV */}
+      {showImport && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-fade-in"
+          onClick={() => !importing && setShowImport(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl animate-modal-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">
+                  Import Karyawan (CSV)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Format sama seperti file inject: kolom <span className="font-mono">nrp</span> wajib, NRP ganda & baris kosong dilewati otomatis.
+                </p>
+              </div>
+              <button
+                onClick={() => !importing && setShowImport(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                aria-label="Tutup"
+              >
+                <IconX className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleImport} className="p-6 space-y-4">
+              <label htmlFor="csv-file" className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 py-5 text-center transition-colors hover:border-blue-400 hover:bg-blue-50/30">
+                <IconUploadCloud className="h-7 w-7 text-blue-600 mb-1.5" />
+                {importFile ? (
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-medium text-slate-800">{importFile.name}</p>
+                    <p className="text-xs text-slate-500">
+                      {(importFile.size / 1024).toFixed(1)} KB • Klik untuk ganti file
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-medium text-slate-700">Pilih file CSV</p>
+                    <p className="text-xs text-slate-400">Maksimal 5MB • kolom nrp, nm_karyawan, nm_dept, ...</p>
+                  </div>
+                )}
+                <input
+                  id="csv-file"
+                  type="file"
+                  accept=".csv,text/csv"
+                  disabled={importing}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null;
+                    if (f && f.size > 5 * 1024 * 1024) {
+                      setImportError("Ukuran CSV maksimal 5MB.");
+                      e.target.value = "";
+                      return;
+                    }
+                    setImportError("");
+                    setImportResult(null);
+                    setImportFile(f);
+                  }}
+                  className="hidden"
+                />
+              </label>
+
+              {importError && (
+                <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                  <IconAlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+                  <span>{importError}</span>
+                </div>
+              )}
+
+              {importResult && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900 space-y-1">
+                  <p className="font-semibold">Import selesai.</p>
+                  <p>Total baris: {importResult.totalBaris} • Masuk: {importResult.imported} • Dilewati: {importResult.skipped} • Gagal: {importResult.gagal}</p>
+                  {importResult.errors.length > 0 && (
+                    <ul className="list-disc pl-4">
+                      {importResult.errors.map((er, i) => (
+                        <li key={i}>{er}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowImport(false)}
+                  disabled={importing}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                >
+                  {importResult ? "Tutup" : "Batal"}
+                </button>
+                <button
+                  type="submit"
+                  disabled={importing || !importFile}
+                  className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
+                >
+                  {importing ? (
+                    <>
+                      <LoadingSpinner size={16} className="text-white" />
+                      <span>Mengimpor...</span>
+                    </>
+                  ) : (
+                    <span>Proses Import</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       <Toast toast={toast} onClose={() => setToast(null)} />
     </>
   );

@@ -61,6 +61,25 @@ export default function MonitoringPage() {
   const [ringkasan, setRingkasan] = useState<RingkasanData | null>(null);
   const ringkasanAbortRef = useRef<AbortController | null>(null);
 
+  // Daftar nama pembaca (di bawah grafik): tab Sudah/Belum + cari + halaman.
+  type PembacaRow = {
+    nrp: string;
+    nm_karyawan: string | null;
+    nm_dept: string | null;
+    jabatan_karyawan: string | null;
+    read_at?: string;
+  };
+  const [pembacaRows, setPembacaRows] = useState<PembacaRow[]>([]);
+  const [pembacaTab, setPembacaTab] = useState<"sudah" | "belum">("sudah");
+  const [pembacaSearch, setPembacaSearch] = useState("");
+  const [pembacaPage, setPembacaPage] = useState(1);
+  const [pembacaTotalPages, setPembacaTotalPages] = useState(1);
+  const [pembacaTotal, setPembacaTotal] = useState(0);
+  const [loadingPembaca, setLoadingPembaca] = useState(false);
+  const pembacaAbortRef = useRef<AbortController | null>(null);
+  // Dilewati sekali saat buka modal (daftar sudah dimuat via openDetail).
+  const skipPembacaSearchRef = useRef(false);
+
   // Delete Confirmation Modal
   const [deleteTarget, setDeleteTarget] = useState<DocumentRow | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -218,6 +237,12 @@ export default function MonitoringPage() {
     setDetailDoc(doc);
     setRingkasan(null);
     setLoadingRingkasan(true);
+    // Muat juga halaman pertama daftar nama (tab Sudah).
+    skipPembacaSearchRef.current = true;
+    setPembacaTab("sudah");
+    setPembacaSearch("");
+    setPembacaPage(1);
+    loadPembaca(doc.id, "sudah", "", 1);
     try {
       const res = await fetch(`/api/dokumen/${doc.id}/ringkasan`, {
         signal: ac.signal,
@@ -237,9 +262,73 @@ export default function MonitoringPage() {
 
   function closeDetail() {
     ringkasanAbortRef.current?.abort();
+    pembacaAbortRef.current?.abort();
     setDetailDoc(null);
     setRingkasan(null);
     setLoadingRingkasan(false);
+    setPembacaRows([]);
+    setPembacaSearch("");
+    setPembacaPage(1);
+  }
+
+  async function loadPembaca(
+    docId: string,
+    tab: "sudah" | "belum",
+    search: string,
+    page: number
+  ) {
+    pembacaAbortRef.current?.abort();
+    const ac = new AbortController();
+    pembacaAbortRef.current = ac;
+    setLoadingPembaca(true);
+    try {
+      const res = await fetch(
+        `/api/dokumen/${docId}/pembaca?tab=${tab}&q=${encodeURIComponent(search.trim())}&page=${page}&limit=20`,
+        { signal: ac.signal }
+      );
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal memuat daftar pembaca");
+      if (ac.signal.aborted) return;
+      setPembacaRows(json.rows ?? []);
+      setPembacaPage(json.page ?? page);
+      setPembacaTotalPages(json.totalPages ?? 1);
+      setPembacaTotal(json.total ?? 0);
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+      showToast("error", (e as Error).message || "Gagal memuat daftar pembaca");
+      setPembacaRows([]);
+    } finally {
+      if (!ac.signal.aborted) setLoadingPembaca(false);
+    }
+  }
+
+  // Debounce pencarian nama (reset ke halaman 1 setelah 350ms berhenti mengetik)
+  useEffect(() => {
+    if (!detailDoc) return;
+    if (skipPembacaSearchRef.current) {
+      skipPembacaSearchRef.current = false;
+      return;
+    }
+    const t = setTimeout(() => {
+      setPembacaPage(1);
+      loadPembaca(detailDoc.id, pembacaTab, pembacaSearch, 1);
+    }, 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pembacaSearch]);
+
+  function switchPembacaTab(tab: "sudah" | "belum") {
+    if (!detailDoc || tab === pembacaTab) return;
+    setPembacaTab(tab);
+    setPembacaPage(1);
+    loadPembaca(detailDoc.id, tab, pembacaSearch, 1);
+  }
+
+  function gotoPembacaPage(page: number) {
+    if (!detailDoc) return;
+    const p = Math.min(Math.max(1, page), pembacaTotalPages);
+    setPembacaPage(p);
+    loadPembaca(detailDoc.id, pembacaTab, pembacaSearch, p);
   }
 
   return (
@@ -1043,6 +1132,121 @@ export default function MonitoringPage() {
                         </div>
                       </div>
                     )}
+                    {/* Daftar Nama Karyawan (Sudah / Belum membaca) */}
+                    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-semibold text-slate-900">
+                          Daftar Karyawan
+                        </h3>
+                        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+                          <button
+                            onClick={() => switchPembacaTab("sudah")}
+                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                              pembacaTab === "sudah"
+                                ? "bg-emerald-600 text-white shadow-xs"
+                                : "text-slate-600 hover:text-slate-900"
+                            }`}
+                          >
+                            Sudah
+                            <span className={`rounded-full px-1.5 text-[10px] ${pembacaTab === "sudah" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
+                              {ringkasan.sudahCount.toLocaleString("id-ID")}
+                            </span>
+                          </button>
+                          <button
+                            onClick={() => switchPembacaTab("belum")}
+                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                              pembacaTab === "belum"
+                                ? "bg-amber-500 text-white shadow-xs"
+                                : "text-slate-600 hover:text-slate-900"
+                            }`}
+                          >
+                            Belum
+                            <span className={`rounded-full px-1.5 text-[10px] ${pembacaTab === "belum" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
+                              {ringkasan.belumCount.toLocaleString("id-ID")}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="relative">
+                        <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                        <input
+                          value={pembacaSearch}
+                          onChange={(e) => setPembacaSearch(e.target.value)}
+                          placeholder="Cari nama / NRP / dept..."
+                          className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-xs text-slate-900 outline-none focus:border-blue-500"
+                        />
+                      </div>
+
+                      <div className="divide-y divide-slate-100 rounded-xl border border-slate-100">
+                        {loadingPembaca ? (
+                          <div className="flex h-40 items-center justify-center">
+                            <LoadingSpinner size={36} label="Memuat daftar..." />
+                          </div>
+                        ) : pembacaRows.length === 0 ? (
+                          <div className="py-8 text-center text-sm text-slate-500">
+                            {pembacaSearch
+                              ? "Tidak ada karyawan yang sesuai pencarian."
+                              : pembacaTab === "sudah"
+                                ? "Belum ada karyawan yang membaca dokumen ini."
+                                : "Semua karyawan sudah membaca dokumen ini."}
+                          </div>
+                        ) : (
+                          pembacaRows.map((k) => {
+                            const initials = (k.nm_karyawan || k.nrp)
+                              .split(" ")
+                              .slice(0, 2)
+                              .map((s) => s[0])
+                              .join("")
+                              .toUpperCase();
+                            return (
+                              <div key={k.nrp} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${pembacaTab === "sudah" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+                                    {initials}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-sm font-medium text-slate-900 truncate">
+                                      {k.nm_karyawan || "Tanpa Nama"}
+                                    </p>
+                                    <p className="text-xs text-slate-500 truncate">
+                                      NRP {k.nrp}
+                                      {k.nm_dept ? ` • ${k.nm_dept}` : ""}
+                                      {k.jabatan_karyawan ? ` • ${k.jabatan_karyawan}` : ""}
+                                    </p>
+                                  </div>
+                                </div>
+                                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${pembacaTab === "sudah" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+                                  {pembacaTab === "sudah" ? "Sudah" : "Belum"}
+                                </span>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      {pembacaTotalPages > 1 && (
+                        <div className="flex items-center justify-between text-xs text-slate-500">
+                          <p>Halaman {pembacaPage} dari {pembacaTotalPages} • {pembacaTotal} data</p>
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => gotoPembacaPage(pembacaPage - 1)}
+                              disabled={pembacaPage <= 1 || loadingPembaca}
+                              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                            >
+                              ←
+                            </button>
+                            <button
+                              onClick={() => gotoPembacaPage(pembacaPage + 1)}
+                              disabled={pembacaPage >= pembacaTotalPages || loadingPembaca}
+                              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                            >
+                              →
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </>
                 );
               })()}

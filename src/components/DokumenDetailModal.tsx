@@ -30,6 +30,10 @@ export default function DokumenDetailModal({
   const [fileError, setFileError] = useState<string | null>(null);
   const [loadingFile, setLoadingFile] = useState(Boolean(dokumen.file_url || dokumen.drive_file_id));
   const [marking, setMarking] = useState(false);
+  // Status bingkai PDF: iframe memberi tahu lewat onLoad/onError,
+  // jadi user selalu tahu apakah pratinjau sedang dimuat atau gagal.
+  const [frameState, setFrameState] = useState<"loading" | "ready" | "error">("loading");
+  const [frameKey, setFrameKey] = useState(0);
   // Dipakai untuk pesan "koneksi lambat" kalau loading lebih dari 6 detik.
   const [slowLoad, setSlowLoad] = useState(false);
   // Naikkan untuk memicu muat ulang manual via tombol "Coba lagi".
@@ -70,6 +74,7 @@ export default function DokumenDetailModal({
         if (!j.url) throw new Error("Server tidak mengembalikan URL file");
         setDirectUrl(j.directUrl ?? null);
         setIsImageFile(Boolean(j.isImage));
+        setFrameState("loading");
         setLoadingFile(false);
       } catch (e) {
         if (!active || (e as Error).name === "AbortError") return;
@@ -93,6 +98,17 @@ export default function DokumenDetailModal({
       ctl.abort();
     };
   }, [dokumen.id, dokumen.file_url, dokumen.drive_file_id, retryKey]);
+
+  // Pengaman: kalau bingkai PDF tidak pernah memberi kabar selesai/gagal
+  // dalam 25 detik (mis. viewer macet), anggap gagal agar user tidak
+  // menatap spinner selamanya.
+  useEffect(() => {
+    if (!fileUrl || frameState !== "loading") return;
+    const t = setTimeout(() => {
+      setFrameState((s) => (s === "loading" ? "error" : s));
+    }, 25000);
+    return () => clearTimeout(t);
+  }, [fileUrl, frameState]);
 
   const isPdf = (dokumen.file_name ?? "").toLowerCase().endsWith(".pdf");
 
@@ -234,42 +250,75 @@ export default function DokumenDetailModal({
                       <span className="text-xs font-medium text-slate-600 truncate">
                         {dokumen.file_name || "Dokumen PDF"}
                       </span>
-                      <a
-                        href={fileUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
-                      >
-                        <span>Buka di Tab Baru</span>
-                        <IconExternalLink className="h-3.5 w-3.5" />
-                      </a>
+                      <div className="flex items-center gap-3">
+                        <a
+                          href={fileUrl}
+                          download={dokumen.file_name || true}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
+                        >
+                          <span>Unduh</span>
+                          <IconExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                        <a
+                          href={fileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
+                        >
+                          <span>Buka di Tab Baru</span>
+                          <IconExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
                     </div>
-                    <embed
-                      src={fileUrl}
-                      type="application/pdf"
-                      className="hidden sm:block h-[52vh] w-full"
-                    />
-                    <div className="sm:hidden flex flex-col items-center justify-center gap-3 p-6 text-center bg-slate-50">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-                        <IconFileText className="h-6 w-6" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900">
-                          Pratinjau PDF di Perangkat Mobile
-                        </p>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          Ketuk tombol di bawah untuk membaca dokumen PDF di layar penuh.
-                        </p>
-                      </div>
-                      <a
-                        href={fileUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
-                      >
-                        <span>Buka Dokumen PDF</span>
-                        <IconExternalLink className="h-4 w-4" />
-                      </a>
+                    {/* iframe (bukan embed): bisa scroll, ada event muat/gagal,
+                        dan berfungsi di mobile sehingga fallback khusus HP dihapus. */}
+                    <div className="relative h-[60vh] w-full bg-white" style={{ touchAction: "pan-y" }}>
+                      {frameState === "loading" && (
+                        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white">
+                          <LoadingSpinner size={44} />
+                          <p className="text-sm font-medium text-slate-500">
+                            Memuat pratinjau PDF...
+                          </p>
+                        </div>
+                      )}
+                      {frameState === "error" ? (
+                        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-white px-6 text-center">
+                          <p className="text-sm font-medium text-slate-800">
+                            Pratinjau tidak bisa dimuat di sini.
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            Buka di tab baru atau unduh untuk membaca dokumen.
+                          </p>
+                          <div className="mt-1 flex items-center gap-2">
+                            <button
+                              onClick={() => {
+                                setFrameState("loading");
+                                setFrameKey((k) => k + 1);
+                              }}
+                              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                            >
+                              Coba lagi
+                            </button>
+                            <a
+                              href={fileUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                            >
+                              Buka di Tab Baru
+                            </a>
+                          </div>
+                        </div>
+                      ) : (
+                        <iframe
+                          key={frameKey}
+                          src={fileUrl}
+                          title={dokumen.file_name || "Pratinjau PDF"}
+                          className="absolute inset-0 h-full w-full"
+                          onLoad={() => setFrameState("ready")}
+                          onError={() => setFrameState("error")}
+                        />
+                      )}
                     </div>
                   </div>
                 ) : (
