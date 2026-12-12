@@ -5,13 +5,14 @@ import { getSessionUser, sanitizeLike } from "@/lib/guards";
 // Kolom ringan untuk daftar (tanpa deskripsi). Urutan unread-first
 // dihitung di memori dari id + read_at agar tidak narik full rows.
 const LIST_COLS =
-  "id,judul,nomor_dokumen,kategori,file_url,file_name,drive_file_id,target_depts,wajib_baca,created_at";
+  "id,judul,nomor_dokumen,kategori,file_url,file_name,drive_file_id,target_depts,target_perusahaan,wajib_baca,created_at";
 
 export async function GET(req: Request) {
   const me = await getSessionUser();
   if (me instanceof NextResponse) return me;
   const nrp = me.nrp;
   const userDept = (me.nm_dept ?? "").trim().toUpperCase();
+  const userComp = (me.nm_perusahaan ?? "").trim().toUpperCase();
 
   const u = new URL(req.url);
   const q = sanitizeLike(u.searchParams.get("q") ?? "").toLowerCase();
@@ -32,6 +33,7 @@ export async function GET(req: Request) {
     file_name: string | null;
     drive_file_id: string | null;
     target_depts: string[] | null;
+    target_perusahaan: string[] | null;
     wajib_baca: boolean;
     created_at: string;
   };
@@ -48,14 +50,20 @@ export async function GET(req: Request) {
     if (docs.length < 1000) break;
   }
 
-  // Filter dept: NULL/kosong = semua boleh. Admin lewati filter.
+  // Filter dept + perusahaan: NULL/kosong = semua boleh. Admin lewati filter.
   const visibleDocs = me.is_admin
     ? allDocs
     : allDocs.filter((d) => {
         const t = Array.isArray(d.target_depts)
           ? d.target_depts.map((x) => String(x).trim().toUpperCase()).filter(Boolean)
           : [];
-        return t.length === 0 || t.includes(userDept);
+        const c = Array.isArray(d.target_perusahaan)
+          ? d.target_perusahaan.map((x) => String(x).trim().toUpperCase()).filter(Boolean)
+          : [];
+        return (
+          (t.length === 0 || t.includes(userDept)) &&
+          (c.length === 0 || c.includes(userComp))
+        );
       });
 
   const allReads: { document_id: string; read_at: string }[] = [];

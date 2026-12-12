@@ -25,34 +25,39 @@ export async function GET(req: Request) {
   const from = (page - 1) * limit;
   const to = from + limit - 1;
 
-  // Peta akses ringan: cara user dept vs target tiap dokumen.
-  // NULL/kosong = semua dept boleh (dokumen lama otomatis begitu).
-  const accessMap = new Map<string, string[]>();
+  // Peta akses ringan: target dept + perusahaan tiap dokumen.
+  // NULL/kosong = semua boleh (dokumen lama otomatis begitu).
+  type Targets = { depts: string[]; comps: string[] };
+  const norm = (v: unknown): string[] =>
+    Array.isArray(v)
+      ? [...new Set(v.map((x) => String(x).trim().toUpperCase()).filter(Boolean))]
+      : [];
+  const accessMap = new Map<string, Targets>();
   {
     for (let f = 0; ; f += 1000) {
       const { data, error: aErr } = await supabase
         .from("documents")
-        .select("id, target_depts")
+        .select("id, target_depts, target_perusahaan")
         .range(f, f + 999);
       if (aErr) return NextResponse.json({ error: aErr.message }, { status: 500 });
       if (!data || data.length === 0) break;
       for (const d of data) {
-        const t = Array.isArray(d.target_depts)
-          ? d.target_depts.map((x: unknown) => String(x).trim().toUpperCase()).filter(Boolean)
-          : [];
-        accessMap.set(d.id, t);
+        accessMap.set(d.id, { depts: norm(d.target_depts), comps: norm(d.target_perusahaan) });
       }
       if (data.length < 1000) break;
     }
   }
   const userDept = (me.nm_dept ?? "").trim().toUpperCase();
-  // Dokumen yang TIDAK boleh dilihat user ini (bertarget ke dept lain).
-  // Admin lewati filter. Daftar ini kecil selama targeting jadi pengecualian.
-  const excludedIds = me.is_admin
-    ? []
-    : [...accessMap.entries()]
-        .filter(([, t]) => t.length > 0 && !t.includes(userDept))
-        .map(([id]) => id);
+  const userComp = (me.nm_perusahaan ?? "").trim().toUpperCase();
+  const visible = (t: Targets) =>
+    me.is_admin ||
+    ((t.depts.length === 0 || t.depts.includes(userDept)) &&
+      (t.comps.length === 0 || t.comps.includes(userComp)));
+  // Dokumen yang TIDAK boleh dilihat user ini. Daftar ini kecil selama
+  // targeting jadi pengecualian (bukan aturan umum).
+  const excludedIds = [...accessMap.entries()]
+    .filter(([, t]) => !visible(t))
+    .map(([id]) => id);
   if (excludedIds.length > 2000) {
     return NextResponse.json(
       { error: "Terlalu banyak dokumen — hubungi admin" },
@@ -82,25 +87,34 @@ export async function GET(req: Request) {
   const kCount = totalKaryawan ?? 0;
 
   // Audience per dokumen + rata-rata kepatuhan dengan aturan denominator:
-  // dokumen bertarget → headcount dept target; dokumen semua → seluruh karyawan.
-  const targetedDepts = new Set<string>();
-  for (const t of accessMap.values()) for (const d of t) targetedDepts.add(d);
-  const headcount = new Map<string, number>();
-  if (targetedDepts.size > 0) {
+  // dokumen bertarget → headcount kombinasi (dept × perusahaan) yang cocok;
+  // dokumen semua → seluruh karyawan.
+  const anyTargeted = [...accessMap.values()].some((t) => t.depts.length > 0 || t.comps.length > 0);
+  const headcount = new Map<string, number>(); // kunci: "DEPT||PERUSAHAAN"
+  if (anyTargeted) {
     for (let f = 0; ; f += 1000) {
-      const { data } = await supabase.from("karyawan").select("nm_dept").range(f, f + 999);
+      const { data } = await supabase.from("karyawan").select("nm_dept, nm_perusahaan").range(f, f + 999);
       if (!data || data.length === 0) break;
       for (const r of data) {
-        const d = String(r.nm_dept ?? "").trim().toUpperCase();
-        if (d) headcount.set(d, (headcount.get(d) ?? 0) + 1);
+        const key = `${String(r.nm_dept ?? "").trim().toUpperCase()}||${String(r.nm_perusahaan ?? "").trim().toUpperCase()}`;
+        headcount.set(key, (headcount.get(key) ?? 0) + 1);
       }
       if (data.length < 1000) break;
     }
   }
-  const audienceOf = (targets: string[]) =>
-    targets.length === 0
-      ? kCount
-      : targets.reduce((s, d) => s + (headcount.get(d.toUpperCase()) ?? 0), 0);
+  const audienceOf = (t: Targets): number => {
+    if (t.depts.length === 0 && t.comps.length === 0) return kCount;
+    let sum = 0;
+    for (const [key, n] of headcount) {
+      const sep = key.indexOf("||");
+      const d = key.slice(0, sep);
+      const c = key.slice(sep + 2);
+      if ((t.depts.length === 0 || t.depts.includes(d)) && (t.comps.length === 0 || t.comps.includes(c))) {
+        sum += n;
+      }
+    }
+    return sum;
+  };
 
   // Hitung progres hanya untuk dokumen di halaman ini (1 query kecil)
   const ids = (docs ?? []).map((d) => d.id);
@@ -116,15 +130,20 @@ export async function GET(req: Request) {
   }
 
   let audienceSum = 0;
-  for (const [, t] of accessMap.entries()) {
-    if (!me.is_admin && t.length > 0 && !t.includes(userDept)) continue;
+  for (const t of accessMap.values()) {
+    if (!visible(t)) continue;
     audienceSum += audienceOf(t);
   }
   const result = (docs ?? []).map((d) => {
-    const raw = (accessMap.get(d.id) ?? []).map((x) => String(x).trim().toUpperCase()).filter(Boolean);
-    const targets = Array.isArray(d.target_depts) && d.target_depts.length > 0
-      ? d.target_depts.map((x: unknown) => String(x).trim().toUpperCase()).filter(Boolean)
-      : raw;
+    const raw = accessMap.get(d.id) ?? { depts: [], comps: [] };
+    const targets: Targets = {
+      depts: Array.isArray(d.target_depts) && d.target_depts.length > 0
+        ? norm(d.target_depts)
+        : raw.depts,
+      comps: Array.isArray(d.target_perusahaan) && d.target_perusahaan.length > 0
+        ? norm(d.target_perusahaan)
+        : raw.comps,
+    };
     const audience = audienceOf(targets);
     return { ...d, total_baca: counts[d.id] ?? 0, audience };
   });
@@ -158,21 +177,29 @@ export async function POST(req: Request) {
 
   if (!judul) return NextResponse.json({ error: "Judul wajib diisi" }, { status: 400 });
 
-  // Target departemen: JSON array kode dept, kosong = semua dept boleh.
-  let target_depts: string[] | null = null;
-  const rawTarget = String(form.get("target_depts") ?? "").trim();
-  if (rawTarget) {
+  // Target departemen & perusahaan: JSON array, kosong = semua boleh.
+  const parseTarget = (raw: string, label: string): string[] | null => {
+    const t = raw.trim();
+    if (!t) return null;
+    let parsed: unknown;
     try {
-      const parsed: unknown = JSON.parse(rawTarget);
-      if (Array.isArray(parsed)) {
-        const clean = [...new Set(
-          parsed.map((x) => String(x).trim().toUpperCase()).filter((x) => /^[A-Z0-9]{2,10}$/.test(x))
-        )].slice(0, 20);
-        if (clean.length > 0) target_depts = clean;
-      }
+      parsed = JSON.parse(t);
     } catch {
-      return NextResponse.json({ error: "Format target departemen tidak valid" }, { status: 400 });
+      throw new Error(`Format target ${label} tidak valid`);
     }
+    if (!Array.isArray(parsed)) throw new Error(`Format target ${label} tidak valid`);
+    const clean = [...new Set(
+      parsed.map((x) => String(x).trim().toUpperCase()).filter((x) => /^[A-Z0-9 .&/-]{2,40}$/.test(x))
+    )].slice(0, 20);
+    return clean.length > 0 ? clean : null;
+  };
+  let target_depts: string[] | null = null;
+  let target_perusahaan: string[] | null = null;
+  try {
+    target_depts = parseTarget(String(form.get("target_depts") ?? ""), "departemen");
+    target_perusahaan = parseTarget(String(form.get("target_perusahaan") ?? ""), "perusahaan");
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
   }
 
   const supabase = supabaseAdmin();
@@ -242,7 +269,7 @@ export async function POST(req: Request) {
 
   const { data, error } = await supabase
     .from("documents")
-    .insert({ judul, nomor_dokumen, kategori, deskripsi, file_url, file_name, drive_file_id, target_depts, created_by_nrp: nrp })
+    .insert({ judul, nomor_dokumen, kategori, deskripsi, file_url, file_name, drive_file_id, target_depts, target_perusahaan, created_by_nrp: nrp })
     .select()
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

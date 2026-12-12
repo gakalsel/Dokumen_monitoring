@@ -4,8 +4,9 @@ import { requireAdmin } from "@/lib/guards";
 
 /**
  * Ringkasan kepatuhan 1 dokumen untuk grafik (khusus admin).
- * Aturan denominator: dokumen bertarget → headcount dept target saja;
- * dokumen "semua" (NULL/kosong, termasuk dokumen lama) → seluruh karyawan.
+ * Aturan denominator: dokumen bertarget (dept dan/atau perusahaan) →
+ * hanya karyawan yang cocok target; dokumen "semua" (NULL/kosong,
+ * termasuk dokumen lama) → seluruh karyawan.
  */
 export async function GET(
   _req: Request,
@@ -18,15 +19,19 @@ export async function GET(
 
   const { data: doc, error: dErr } = await supabase
     .from("documents")
-    .select("id, judul, target_depts")
+    .select("id, judul, target_depts, target_perusahaan")
     .eq("id", id)
     .single();
   if (dErr || !doc) {
     return NextResponse.json({ error: "Dokumen tidak ditemukan" }, { status: 404 });
   }
-  const targets = Array.isArray(doc.target_depts)
-    ? doc.target_depts.map((x: unknown) => String(x).trim().toUpperCase()).filter(Boolean)
-    : [];
+  const normArr = (v: unknown): string[] =>
+    Array.isArray(v)
+      ? [...new Set(v.map((x: unknown) => String(x).trim().toUpperCase()).filter(Boolean))]
+      : [];
+  const targetDepts = normArr(doc.target_depts);
+  const targetComps = normArr((doc as { target_perusahaan?: unknown }).target_perusahaan);
+  const targeted = targetDepts.length > 0 || targetComps.length > 0;
 
   // NRP pembaca dokumen ini (biasanya sedikit; paginasi untuk aman)
   const readNrps = new Set<string>();
@@ -42,36 +47,45 @@ export async function GET(
     if (data.length < 1000) break;
   }
 
-  // Dept + headcount global (1 kolom ringan) — bila ada targeting.
-  // Tanpa targeting, cukup 2 count (jauh lebih murah).
+  // Dept + perusahaan + headcount global — bila ada targeting.
+  // Tanpa targeting, cukup 1 count (jauh lebih murah).
   let perDept: { dept: string; sudah: number; belum: number }[] = [];
   let sudah = readNrps.size;
   let total = 0;
-  if (targets.length === 0) {
+  if (!targeted) {
     const { count } = await supabase
       .from("karyawan")
       .select("nrp", { count: "exact", head: true });
     total = count ?? 0;
   } else {
+    const eligible = new Set<string>();
     const deptOf = new Map<string, string>();
     const headcount = new Map<string, number>();
     for (let f = 0; ; f += 1000) {
       const { data, error } = await supabase
         .from("karyawan")
-        .select("nrp, nm_dept")
+        .select("nrp, nm_dept, nm_perusahaan")
         .range(f, f + 999);
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
       if (!data || data.length === 0) break;
       for (const r of data) {
         const d = String(r.nm_dept ?? "").trim().toUpperCase();
+        const c = String((r as { nm_perusahaan?: unknown }).nm_perusahaan ?? "").trim().toUpperCase();
         deptOf.set(r.nrp, d);
-        if (d) headcount.set(d, (headcount.get(d) ?? 0) + 1);
+        const ok =
+          (targetDepts.length === 0 || targetDepts.includes(d)) &&
+          (targetComps.length === 0 || targetComps.includes(c));
+        if (ok) {
+          eligible.add(r.nrp);
+          if (d) headcount.set(d, (headcount.get(d) ?? 0) + 1);
+        }
       }
       if (data.length < 1000) break;
     }
     const agg = new Map<string, { sudah: number; total: number }>();
-    for (const t of targets) agg.set(t, { sudah: 0, total: headcount.get(t) ?? 0 });
+    for (const [dept, n] of headcount) agg.set(dept, { sudah: 0, total: n });
     for (const nrp of readNrps) {
+      if (!eligible.has(nrp)) continue;
       const d = deptOf.get(nrp) ?? "";
       if (d && agg.has(d)) agg.get(d)!.sudah += 1;
     }
@@ -85,7 +99,8 @@ export async function GET(
   return NextResponse.json({
     dokumenId: id,
     judul: (doc as { judul: string }).judul,
-    targetDepts: targets,
+    targetDepts,
+    targetPerusahaan: targetComps,
     sudahCount: sudah,
     belumCount: Math.max(0, total - sudah),
     totalKaryawan: total,

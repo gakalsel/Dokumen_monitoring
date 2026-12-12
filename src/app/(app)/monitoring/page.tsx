@@ -19,6 +19,7 @@ import {
 } from "@/components/Icons";
 import Toast, { type ToastState } from "@/components/Toast";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import MultiSelectDropdown from "@/components/MultiSelectDropdown";
 import type { DocumentRow } from "@/types/db";
 
 type RingkasanData = {
@@ -26,6 +27,7 @@ type RingkasanData = {
   belumCount: number;
   totalKaryawan: number;
   targetDepts: string[];
+  targetPerusahaan?: string[];
   perDept: { dept: string; sudah: number; belum: number }[];
 };
 
@@ -51,7 +53,23 @@ export default function MonitoringPage() {
   const [deskripsi, setDeskripsi] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [deptOptions, setDeptOptions] = useState<{ dept: string; jumlah: number }[]>([]);
+  const [compOptions, setCompOptions] = useState<{ nama: string; jumlah: number }[]>([]);
+  const [loadingTarget, setLoadingTarget] = useState(false);
   const [targetDepts, setTargetDepts] = useState<string[]>([]);
+  const [targetComps, setTargetComps] = useState<string[]>([]);
+
+  function loadTargetOptions() {
+    if (deptOptions.length > 0 || loadingTarget) return;
+    setLoadingTarget(true);
+    fetch("/api/departemen")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j?.departemen) setDeptOptions(j.departemen);
+        if (j?.perusahaan) setCompOptions(j.perusahaan);
+      })
+      .catch(() => {})
+      .finally(() => setLoadingTarget(false));
+  }
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -128,13 +146,8 @@ export default function MonitoringPage() {
       isFirstQ.current = false;
       const ctl = new AbortController();
       load(1, "", ctl.signal);
-      // Panaskan daftar dept di background agar form tambah langsung siap.
-      fetch("/api/departemen")
-        .then((r) => (r.ok ? r.json() : null))
-        .then((j) => {
-          if (j?.departemen) setDeptOptions(j.departemen);
-        })
-        .catch(() => {});
+      // Panaskan daftar dept + perusahaan agar form tambah langsung siap.
+      loadTargetOptions();
       fetch("/api/auth/me")
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => {
@@ -174,6 +187,7 @@ export default function MonitoringPage() {
       fd.append("kategori", kategori);
       fd.append("deskripsi", deskripsi);
       if (targetDepts.length > 0) fd.append("target_depts", JSON.stringify(targetDepts));
+      if (targetComps.length > 0) fd.append("target_perusahaan", JSON.stringify(targetComps));
       if (file) fd.append("file", file);
       const res = await fetch("/api/dokumen", { method: "POST", body: fd });
       const json = await res.json();
@@ -187,6 +201,7 @@ export default function MonitoringPage() {
       setDeskripsi("");
       setFile(null);
       setTargetDepts([]);
+      setTargetComps([]);
       setShowForm(false);
       if (json.storage === "supabase" && file) {
         showToast("error", `Drive gagal (${json.driveWarning || "tidak dikonfigurasi"}) — file tersimpan di cadangan Supabase.`);
@@ -349,15 +364,9 @@ export default function MonitoringPage() {
               onClick={() => {
                 setFormError("");
                 setTargetDepts([]);
+                setTargetComps([]);
                 setShowForm(true);
-                if (deptOptions.length === 0) {
-                  fetch("/api/departemen")
-                    .then((r) => (r.ok ? r.json() : null))
-                    .then((j) => {
-                      if (j?.departemen) setDeptOptions(j.departemen);
-                    })
-                    .catch(() => {});
-                }
+                loadTargetOptions();
               }}
               className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-all hover:bg-blue-700 active:scale-[0.99] cursor-pointer"
             >
@@ -488,6 +497,9 @@ export default function MonitoringPage() {
                   const totalBaca = d.total_baca ?? 0;
                   const audience = d.audience ?? totalKaryawan;
                   const targets = Array.isArray(d.target_depts) ? d.target_depts : [];
+                  const compTargets = Array.isArray((d as { target_perusahaan?: unknown }).target_perusahaan)
+                    ? (d.target_perusahaan as string[])
+                    : [];
 
                   return (
                     <div key={d.id} className="p-4 space-y-3 bg-white">
@@ -505,11 +517,16 @@ export default function MonitoringPage() {
                         )}
                       </div>
 
-                      {targets.length > 0 && (
+                      {(targets.length > 0 || compTargets.length > 0) && (
                         <div className="flex flex-wrap gap-1">
                           {targets.map((t) => (
-                            <span key={t} className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-600/20">
+                            <span key={`d-${t}`} className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-600/20">
                               {t}
+                            </span>
+                          ))}
+                          {compTargets.map((c) => (
+                            <span key={`c-${c}`} className="rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 ring-1 ring-inset ring-violet-600/20">
+                              {String(c)}
                             </span>
                           ))}
                         </div>
@@ -583,6 +600,9 @@ export default function MonitoringPage() {
                       const totalBaca = d.total_baca ?? 0;
                       const audience = d.audience ?? totalKaryawan;
                       const targets = Array.isArray(d.target_depts) ? d.target_depts : [];
+                      const compTargets = Array.isArray((d as { target_perusahaan?: unknown }).target_perusahaan)
+                        ? (d.target_perusahaan as string[])
+                        : [];
 
                       return (
                         <tr
@@ -610,8 +630,17 @@ export default function MonitoringPage() {
                               {targets.length > 0 && (
                                 <span className="inline-flex items-center gap-1">
                                   {targets.map((t) => (
-                                    <span key={t} className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-600/20">
+                                    <span key={`d-${t}`} className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-600/20">
                                       {t}
+                                    </span>
+                                  ))}
+                                </span>
+                              )}
+                              {compTargets.length > 0 && (
+                                <span className="inline-flex items-center gap-1">
+                                  {compTargets.map((c) => (
+                                    <span key={`c-${String(c)}`} className="rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 ring-1 ring-inset ring-violet-600/20">
+                                      {String(c)}
                                     </span>
                                   ))}
                                 </span>
@@ -788,39 +817,33 @@ export default function MonitoringPage() {
                 />
               </div>
 
-              <div>
-                <span id="doc-dept-label" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
-                  Terbatas untuk Departemen <span className="normal-case font-normal text-slate-400">(kosongkan = semua dept)</span>
-                </span>
-                <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby="doc-dept-label">
-                  {deptOptions.length === 0 && (
-                    <span className="text-xs text-slate-400">Memuat daftar dept...</span>
-                  )}
-                  {deptOptions.map((d) => {
-                    const on = targetDepts.includes(d.dept);
-                    return (
-                      <button
-                        key={d.dept}
-                        type="button"
-                        onClick={() =>
-                          setTargetDepts((prev) =>
-                            prev.includes(d.dept)
-                              ? prev.filter((x) => x !== d.dept)
-                              : [...prev, d.dept]
-                          )
-                        }
-                        aria-pressed={on}
-                        className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                          on
-                            ? "bg-blue-600 text-white shadow-sm"
-                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                        }`}
-                      >
-                        {d.dept} <span className={on ? "text-blue-100" : "text-slate-400"}>· {d.jumlah}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <MultiSelectDropdown
+                  id="doc-dept"
+                  label="Terbatas untuk Departemen"
+                  placeholder="Semua departemen"
+                  options={deptOptions.map((d) => ({
+                    value: d.dept,
+                    label: d.dept,
+                    hint: `${d.jumlah} org`,
+                  }))}
+                  selected={targetDepts}
+                  onChange={setTargetDepts}
+                  loading={loadingTarget}
+                />
+                <MultiSelectDropdown
+                  id="doc-comp"
+                  label="Terbatas untuk Perusahaan"
+                  placeholder="Semua perusahaan"
+                  options={compOptions.map((c) => ({
+                    value: c.nama,
+                    label: c.nama,
+                    hint: `${c.jumlah} org`,
+                  }))}
+                  selected={targetComps}
+                  onChange={setTargetComps}
+                  loading={loadingTarget}
+                />
               </div>
 
               <div>
@@ -1076,14 +1099,22 @@ export default function MonitoringPage() {
                           {ringkasan.targetDepts.length > 0 && (
                             <div className="flex flex-wrap items-center gap-1.5 pt-1">
                               <span className="text-[11px] font-medium text-slate-500">
-                                Target Dept:
+                                Target:
                               </span>
                               {ringkasan.targetDepts.map((dept) => (
                                 <span
-                                  key={dept}
+                                  key={`d-${dept}`}
                                   className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-200"
                                 >
                                   {dept}
+                                </span>
+                              ))}
+                              {(ringkasan.targetPerusahaan ?? []).map((c) => (
+                                <span
+                                  key={`c-${c}`}
+                                  className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200"
+                                >
+                                  {c}
                                 </span>
                               ))}
                             </div>
