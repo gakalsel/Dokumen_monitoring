@@ -42,26 +42,6 @@ export default function DokumenDetailModal({
   // Di-reset per dokumen via key={dokumen.id} di pemanggil (remount),
   // jadi tidak perlu effect reset di sini.
   const [ack, setAck] = useState(false);
-  // Jeda wajib baca (detik) setelah pratinjau siap. Karena scroll di dalam
-  // viewer PDF milik Google/browser tidak bisa dipantau (aturan keamanan),
-  // ini penggantinya: tombol + centang terkunci selama hitungan mundur.
-  const READ_DWELL_SECONDS = 15;
-  // Waktu (ms) saat pratinjau siap dibaca: iframe/img onLoad, atau saat
-  // viewer gagal (user tetap bisa baca via tab baru), atau langsung bila
-  // dokumen memang tidak punya lampiran.
-  const [readyAt, setReadyAt] = useState<number | null>(() =>
-    dokumen.file_url || dokumen.drive_file_id ? null : Date.now()
-  );
-  const [now, setNow] = useState(() => Date.now());
-  const dwellLeft = readyAt === null
-    ? READ_DWELL_SECONDS
-    : Math.max(0, READ_DWELL_SECONDS - Math.floor((now - readyAt) / 1000));
-
-  useEffect(() => {
-    if (readAt || readyAt === null || dwellLeft <= 0) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [readAt, readyAt, dwellLeft]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -127,7 +107,6 @@ export default function DokumenDetailModal({
     if (!fileUrl || frameState !== "loading") return;
     const t = setTimeout(() => {
       setFrameState((s) => (s === "loading" ? "error" : s));
-      setReadyAt((prev) => prev ?? Date.now());
     }, 25000);
     return () => clearTimeout(t);
   }, [fileUrl, frameState]);
@@ -264,7 +243,6 @@ export default function DokumenDetailModal({
                       alt={dokumen.file_name || "Foto dokumen"}
                       className="max-h-[52vh] w-full object-contain bg-white"
                       loading="lazy"
-                      onLoad={() => setReadyAt((prev) => prev ?? Date.now())}
                     />
                   </div>
                 ) : isPdf ? (
@@ -338,14 +316,8 @@ export default function DokumenDetailModal({
                           src={fileUrl}
                           title={dokumen.file_name || "Pratinjau PDF"}
                           className="absolute inset-0 h-full w-full"
-                          onLoad={() => {
-                            setFrameState("ready");
-                            setReadyAt((prev) => prev ?? Date.now());
-                          }}
-                          onError={() => {
-                            setFrameState("error");
-                            setReadyAt((prev) => prev ?? Date.now());
-                          }}
+                          onLoad={() => setFrameState("ready")}
+                          onError={() => setFrameState("error")}
                         />
                       )}
                     </div>
@@ -401,11 +373,54 @@ export default function DokumenDetailModal({
                 <p className="text-sm">Dokumen ini tidak memiliki file lampiran.</p>
               </div>
             )}
+
+            {/* Panel aksi mobile: di dalam alur scroll (hanya tampil < sm).
+                User harus scroll melewati pratinjau dulu untuk mencapai
+                checkbox + tombol. Di desktop (sm+) panel ini disembunyikan
+                karena footer sticky selalu terlihat. */}
+            {!readAt && (
+              <div className="sm:hidden rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                <label
+                  htmlFor={`ack-${dokumen.id}-m`}
+                  className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left transition-colors hover:border-blue-300 has-checked:border-blue-500 has-checked:bg-blue-50/60"
+                >
+                  <input
+                    id={`ack-${dokumen.id}-m`}
+                    type="checkbox"
+                    checked={ack}
+                    onChange={(e) => setAck(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-blue-600"
+                  />
+                  <span className="text-xs leading-relaxed text-slate-700">
+                    Saya menyatakan sudah membaca dan memahami dokumen ini sampai selesai.
+                  </span>
+                </label>
+                <button
+                  onClick={handleMark}
+                  disabled={marking || !ack}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {marking ? (
+                    <>
+                      <IconSpinner className="h-4 w-4 animate-spin" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : (
+                    <>
+                      <IconCheckCircle className="h-4 w-4" />
+                      <span>Tandai Sudah Dibaca</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Modal Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/80 px-6 py-4">
+        {/* Modal Footer — desktop: selalu terlihat. Mobile: disembunyikan,
+            gantinya panel di dalam alur scroll (di bawah) agar user harus
+            scroll melewati dokumen dulu untuk mencapai tombol. */}
+        <div className="hidden sm:flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/80 px-6 py-4">
           <div>
             {readAt ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
@@ -414,27 +429,22 @@ export default function DokumenDetailModal({
               </span>
             ) : (
               <label
-                htmlFor={`ack-${dokumen.id}`}
-                className={`flex items-start gap-2.5 rounded-xl border bg-white px-3.5 py-2.5 text-left transition-colors ${dwellLeft > 0 ? "cursor-not-allowed border-slate-200 opacity-70" : "cursor-pointer border-slate-200 hover:border-blue-300 has-checked:border-blue-500 has-checked:bg-blue-50/60"}`}
+                htmlFor={`ack-${dokumen.id}-d`}
+                className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left transition-colors hover:border-blue-300 has-checked:border-blue-500 has-checked:bg-blue-50/60"
               >
                 <input
-                  id={`ack-${dokumen.id}`}
+                  id={`ack-${dokumen.id}-d`}
                   type="checkbox"
                   checked={ack}
-                  disabled={dwellLeft > 0}
                   onChange={(e) => setAck(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-blue-600 disabled:cursor-not-allowed"
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-blue-600"
                 />
                 <span className="text-xs leading-relaxed text-slate-700">
-                  {dwellLeft > 0 ? (
-                    <>Tombol aktif dalam <span className="font-bold text-blue-700 tabular-nums">{dwellLeft} detik</span> — gunakan waktu ini untuk membaca dokumen sampai bawah.</>
-                  ) : (
-                    <>Saya menyatakan sudah membaca dan memahami dokumen{" "}
-                    <span className="font-semibold text-slate-900">
-                      &ldquo;{dokumen.judul}&rdquo;
-                    </span>{" "}
-                    ini.</>
-                  )}
+                  Saya menyatakan sudah membaca dan memahami dokumen{" "}
+                  <span className="font-semibold text-slate-900">
+                    &ldquo;{dokumen.judul}&rdquo;
+                  </span>{" "}
+                  ini.
                 </span>
               </label>
             )}
@@ -450,8 +460,8 @@ export default function DokumenDetailModal({
             {!readAt && (
               <button
                 onClick={handleMark}
-                disabled={marking || !ack || dwellLeft > 0}
-                title={dwellLeft > 0 ? `Tunggu ${dwellLeft} detik sambil membaca dokumen` : !ack ? "Centang pernyataan sudah membaca terlebih dahulu" : undefined}
+                disabled={marking || !ack}
+                title={!ack ? "Centang pernyataan sudah membaca terlebih dahulu" : undefined}
                 className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 {marking ? (
