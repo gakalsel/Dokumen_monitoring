@@ -23,12 +23,14 @@ export type DocumentRow = {
   file_url: string | null;
   file_name: string | null;
   drive_file_id: string | null;
+  target_depts?: string[] | null;
   wajib_baca: boolean;
   created_by_nrp: string | null;
   created_at: string;
   updated_at: string;
   read_at?: string | null;
   total_baca?: number;
+  audience?: number;
 };
 
 export type PembacaInfo = {

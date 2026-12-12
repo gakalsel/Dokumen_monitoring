@@ -8,6 +8,26 @@ export async function requireSession(): Promise<string | NextResponse> {
   return nrp;
 }
 
+export type SessionUser = {
+  nrp: string;
+  nm_dept: string | null;
+  is_admin: boolean;
+};
+
+/** Profil ringkas user login (dept dipakai untuk filter akses dokumen). */
+export async function getSessionUser(): Promise<SessionUser | NextResponse> {
+  const nrp = await getSessionNrp();
+  if (!nrp) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const supabase = supabaseAdmin();
+  const { data } = await supabase
+    .from("karyawan")
+    .select("nm_dept, is_admin")
+    .eq("nrp", nrp)
+    .single();
+  if (!data) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  return { nrp, nm_dept: data.nm_dept, is_admin: Boolean(data.is_admin) };
+}
+
 /** Monitoring (tambah/hapus/daftar pembaca) khusus admin. */
 export async function requireAdmin(): Promise<string | NextResponse> {
   const nrp = await getSessionNrp();

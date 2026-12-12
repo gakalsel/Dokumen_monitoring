@@ -57,6 +57,8 @@ export default function MonitoringPage() {
   const [kategori, setKategori] = useState("");
   const [deskripsi, setDeskripsi] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [deptOptions, setDeptOptions] = useState<{ dept: string; jumlah: number }[]>([]);
+  const [targetDepts, setTargetDepts] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -69,6 +71,13 @@ export default function MonitoringPage() {
   const [pembacaTotalPages, setPembacaTotalPages] = useState(1);
   const [pembacaTotal, setPembacaTotal] = useState(0);
   const [loadingPembaca, setLoadingPembaca] = useState(false);
+  const [ringkasan, setRingkasan] = useState<{
+    sudahCount: number;
+    belumCount: number;
+    totalKaryawan: number;
+    targetDepts: string[];
+    perDept: { dept: string; sudah: number; belum: number }[];
+  } | null>(null);
   const [pembacaTab, setPembacaTab] = useState<"sudah" | "belum">("sudah");
   const [pembacaSearch, setPembacaSearch] = useState("");
 
@@ -158,6 +167,7 @@ export default function MonitoringPage() {
       fd.append("nomor_dokumen", nomor);
       fd.append("kategori", kategori);
       fd.append("deskripsi", deskripsi);
+      if (targetDepts.length > 0) fd.append("target_depts", JSON.stringify(targetDepts));
       if (file) fd.append("file", file);
       const res = await fetch("/api/dokumen", { method: "POST", body: fd });
       const json = await res.json();
@@ -170,6 +180,7 @@ export default function MonitoringPage() {
       setKategori("");
       setDeskripsi("");
       setFile(null);
+      setTargetDepts([]);
       setShowForm(false);
       if (json.storage === "supabase" && file) {
         showToast("error", `Drive gagal (${json.driveWarning || "tidak dikonfigurasi"}) — file tersimpan di cadangan Supabase.`);
@@ -242,10 +253,17 @@ export default function MonitoringPage() {
   async function openDetail(doc: DocumentRow) {
     setDetailDoc(doc);
     setPembacaRows([]);
+    setRingkasan(null);
     setPembacaTab("sudah");
     setPembacaSearch("");
     setPembacaPage(1);
     loadPembaca(doc.id, "sudah", "", 1);
+    fetch(`/api/dokumen/${doc.id}/ringkasan`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j && !j.error) setRingkasan(j);
+      })
+      .catch(() => {});
   }
 
   function switchPembacaTab(tab: "sudah" | "belum") {
@@ -290,7 +308,16 @@ export default function MonitoringPage() {
             <button
               onClick={() => {
                 setFormError("");
+                setTargetDepts([]);
                 setShowForm(true);
+                if (deptOptions.length === 0) {
+                  fetch("/api/departemen")
+                    .then((r) => (r.ok ? r.json() : null))
+                    .then((j) => {
+                      if (j?.departemen) setDeptOptions(j.departemen);
+                    })
+                    .catch(() => {});
+                }
               }}
               className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-red-600/20 transition-all hover:bg-red-700 active:scale-[0.99] cursor-pointer"
             >
@@ -419,6 +446,8 @@ export default function MonitoringPage() {
               <div className="md:hidden divide-y divide-slate-100">
                 {docs.map((d) => {
                   const totalBaca = d.total_baca ?? 0;
+                  const audience = d.audience ?? totalKaryawan;
+                  const targets = Array.isArray(d.target_depts) ? d.target_depts : [];
 
                   return (
                     <div key={d.id} className="p-4 space-y-3 bg-white">
@@ -435,6 +464,16 @@ export default function MonitoringPage() {
                           </span>
                         )}
                       </div>
+
+                      {targets.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {targets.map((t) => (
+                            <span key={t} className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      )}
 
                       {(d.nomor_dokumen || d.file_name) && (
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
@@ -456,11 +495,11 @@ export default function MonitoringPage() {
                         {totalBaca > 0 ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
                             <IconCheckCircle className="h-3.5 w-3.5 text-emerald-600" />
-                            <span>{totalBaca.toLocaleString("id-ID")} sudah membaca</span>
+                            <span>{totalBaca.toLocaleString("id-ID")}/{audience.toLocaleString("id-ID")} sudah membaca</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">
-                            <span>Belum ada pembaca</span>
+                            <span>Belum ada pembaca{audience > 0 ? ` dari ${audience.toLocaleString("id-ID")}` : ""}</span>
                           </span>
                         )}
                       </div>
@@ -502,6 +541,8 @@ export default function MonitoringPage() {
                   <tbody className="divide-y divide-slate-100">
                     {docs.map((d) => {
                       const totalBaca = d.total_baca ?? 0;
+                      const audience = d.audience ?? totalKaryawan;
+                      const targets = Array.isArray(d.target_depts) ? d.target_depts : [];
 
                       return (
                         <tr
@@ -526,6 +567,15 @@ export default function MonitoringPage() {
                                   • {d.file_name}
                                 </span>
                               )}
+                              {targets.length > 0 && (
+                                <span className="inline-flex items-center gap-1">
+                                  {targets.map((t) => (
+                                    <span key={t} className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
+                                      {t}
+                                    </span>
+                                  ))}
+                                </span>
+                              )}
                             </div>
                           </td>
                           <td className="px-4 py-4">
@@ -539,13 +589,13 @@ export default function MonitoringPage() {
                           </td>
                           <td className="px-4 py-4">
                             {totalBaca > 0 ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20 whitespace-nowrap">
                                 <IconCheckCircle className="h-3.5 w-3.5 text-emerald-600" />
-                                <span>{totalBaca.toLocaleString("id-ID")} sudah membaca</span>
+                                <span>{totalBaca.toLocaleString("id-ID")}/{audience.toLocaleString("id-ID")} sudah membaca</span>
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">
-                                <span>Belum ada pembaca</span>
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500 whitespace-nowrap">
+                                <span>Belum ada pembaca{audience > 0 ? ` dari ${audience.toLocaleString("id-ID")}` : ""}</span>
                               </span>
                             )}
                           </td>
@@ -699,6 +749,41 @@ export default function MonitoringPage() {
               </div>
 
               <div>
+                <span id="doc-dept-label" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Terbatas untuk Departemen <span className="normal-case font-normal text-slate-400">(kosongkan = semua dept)</span>
+                </span>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby="doc-dept-label">
+                  {deptOptions.length === 0 && (
+                    <span className="text-xs text-slate-400">Memuat daftar dept...</span>
+                  )}
+                  {deptOptions.map((d) => {
+                    const on = targetDepts.includes(d.dept);
+                    return (
+                      <button
+                        key={d.dept}
+                        type="button"
+                        onClick={() =>
+                          setTargetDepts((prev) =>
+                            prev.includes(d.dept)
+                              ? prev.filter((x) => x !== d.dept)
+                              : [...prev, d.dept]
+                          )
+                        }
+                        aria-pressed={on}
+                        className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                          on
+                            ? "bg-red-600 text-white shadow-sm"
+                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                        }`}
+                      >
+                        {d.dept} <span className={on ? "text-red-100" : "text-slate-400"}>· {d.jumlah}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
                 <span id="doc-file-label" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
                   Lampiran File (PDF / Gambar, maks 10MB)
                 </span>
@@ -792,6 +877,7 @@ export default function MonitoringPage() {
           onClick={() => {
             setDetailDoc(null);
             setPembacaRows([]);
+            setRingkasan(null);
           }}
           role="dialog"
           aria-modal="true"
@@ -814,6 +900,7 @@ export default function MonitoringPage() {
                 onClick={() => {
                   setDetailDoc(null);
                   setPembacaRows([]);
+                  setRingkasan(null);
                 }}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
               >
@@ -879,6 +966,67 @@ export default function MonitoringPage() {
                 </div>
               </div>
             </div>
+
+            {/* Ringkasan grafik */}
+            {ringkasan && !loadingPembaca && (
+              <div className="border-b border-slate-200 bg-white px-6 py-4">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                  {/* Donut */}
+                  <div className="flex items-center gap-3 shrink-0">
+                    <div className="relative h-20 w-20">
+                      <svg viewBox="0 0 84 84" className="h-20 w-20 -rotate-90">
+                        <circle cx="42" cy="42" r="34" fill="none" stroke="#fef3c7" strokeWidth="12" />
+                        <circle
+                          cx="42"
+                          cy="42"
+                          r="34"
+                          fill="none"
+                          stroke="#059669"
+                          strokeWidth="12"
+                          strokeLinecap="round"
+                          strokeDasharray={`${(ringkasan.sudahCount / Math.max(1, ringkasan.sudahCount + ringkasan.belumCount)) * 213.6} 213.6`}
+                        />
+                      </svg>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="text-sm font-bold text-slate-900">
+                          {ringkasan.sudahCount + ringkasan.belumCount > 0
+                            ? Math.round((ringkasan.sudahCount / (ringkasan.sudahCount + ringkasan.belumCount)) * 100)
+                            : 0}%
+                        </span>
+                      </div>
+                    </div>
+                    <div className="text-xs text-slate-600 space-y-1">
+                      <p><span className="font-bold text-emerald-700">{ringkasan.sudahCount.toLocaleString("id-ID")}</span> sudah</p>
+                      <p><span className="font-bold text-amber-600">{ringkasan.belumCount.toLocaleString("id-ID")}</span> belum</p>
+                      {ringkasan.targetDepts.length > 0 && (
+                        <p className="text-slate-500">Target: {ringkasan.targetDepts.join(", ")}</p>
+                      )}
+                    </div>
+                  </div>
+                  {/* Bar per dept */}
+                  {ringkasan.perDept.length > 0 && (
+                    <div className="flex-1 space-y-1.5 min-w-0">
+                      {ringkasan.perDept.slice(0, 6).map((r) => {
+                        const tot = r.sudah + r.belum;
+                        const pct = tot > 0 ? Math.round((r.sudah / tot) * 100) : 0;
+                        return (
+                          <div key={r.dept} className="flex items-center gap-2 text-xs">
+                            <span className="w-10 shrink-0 font-bold text-slate-700">{r.dept}</span>
+                            <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                              <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
+                            </div>
+                            <span className="w-16 shrink-0 text-right text-slate-500">{r.sudah}/{tot}</span>
+                          </div>
+                        );
+                      })}
+                      {ringkasan.perDept.length > 6 && (
+                        <p className="text-[11px] text-slate-400">+ {ringkasan.perDept.length - 6} dept lainnya (lihat daftar)</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* List */}
             <div className="flex-1 overflow-y-auto divide-y divide-slate-100 px-6">
@@ -969,6 +1117,7 @@ export default function MonitoringPage() {
                   onClick={() => {
                     setDetailDoc(null);
                     setPembacaRows([]);
+                    setRingkasan(null);
                   }}
                   className="rounded-xl border border-slate-200 bg-white px-4 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >

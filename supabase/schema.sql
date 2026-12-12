@@ -36,6 +36,13 @@ create table if not exists public.document_reads (
 --   alter table public.documents add column if not exists drive_file_id text;
 alter table public.documents add column if not exists drive_file_id text;
 
+-- Target departemen: NULL/kosong = SEMUA dept boleh akses (dokumen lama otomatis begitu).
+-- Untuk database yang SUDAH ADA, jalankan 2 baris ini di SQL Editor:
+--   alter table public.documents add column if not exists target_depts text[];
+--   create index if not exists idx_documents_target_depts on public.documents using gin (target_depts);
+alter table public.documents add column if not exists target_depts text[];
+create index if not exists idx_documents_target_depts on public.documents using gin (target_depts);
+
 alter table public.karyawan enable row level security;
 alter table public.documents enable row level security;
 alter table public.document_reads enable row level security;

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { requireSession, requireAdmin, sanitizeLike } from "@/lib/guards";
+import { requireAdmin, getSessionUser, sanitizeLike } from "@/lib/guards";
 import { uploadToDrive, isDriveConfigured } from "@/lib/gdrive";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -12,8 +12,8 @@ const ALLOWED_MIME = new Set([
 ]);
 
 export async function GET(req: Request) {
-  const session = await requireSession();
-  if (session instanceof NextResponse) return session;
+  const me = await getSessionUser();
+  if (me instanceof NextResponse) return me;
   const supabase = supabaseAdmin();
   const u = new URL(req.url);
   const q = sanitizeLike(u.searchParams.get("q") ?? "");
@@ -25,11 +25,47 @@ export async function GET(req: Request) {
   const from = (page - 1) * limit;
   const to = from + limit - 1;
 
+  // Peta akses ringan: cara user dept vs target tiap dokumen.
+  // NULL/kosong = semua dept boleh (dokumen lama otomatis begitu).
+  const accessMap = new Map<string, string[]>();
+  {
+    for (let f = 0; ; f += 1000) {
+      const { data, error: aErr } = await supabase
+        .from("documents")
+        .select("id, target_depts")
+        .range(f, f + 999);
+      if (aErr) return NextResponse.json({ error: aErr.message }, { status: 500 });
+      if (!data || data.length === 0) break;
+      for (const d of data) {
+        const t = Array.isArray(d.target_depts)
+          ? d.target_depts.map((x: unknown) => String(x).trim().toUpperCase()).filter(Boolean)
+          : [];
+        accessMap.set(d.id, t);
+      }
+      if (data.length < 1000) break;
+    }
+  }
+  const userDept = (me.nm_dept ?? "").trim().toUpperCase();
+  // Dokumen yang TIDAK boleh dilihat user ini (bertarget ke dept lain).
+  // Admin lewati filter. Daftar ini kecil selama targeting jadi pengecualian.
+  const excludedIds = me.is_admin
+    ? []
+    : [...accessMap.entries()]
+        .filter(([, t]) => t.length > 0 && !t.includes(userDept))
+        .map(([id]) => id);
+  if (excludedIds.length > 2000) {
+    return NextResponse.json(
+      { error: "Terlalu banyak dokumen — hubungi admin" },
+      { status: 500 }
+    );
+  }
+
   let query = supabase
     .from("documents")
     .select("*", { count: "exact" })
     .order("created_at", { ascending: false })
     .range(from, to);
+  if (excludedIds.length > 0) query = query.not("id", "in", `(${excludedIds.join(",")})`);
   if (q) {
     const like = `%${q}%`;
     query = query.or(
@@ -39,14 +75,32 @@ export async function GET(req: Request) {
   const { data: docs, error, count } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  const [{ count: totalKaryawan }, { count: totalReads }, { count: totalDocs }] =
-    await Promise.all([
-      supabase.from("karyawan").select("*", { count: "exact", head: true }),
-      supabase.from("document_reads").select("*", { count: "exact", head: true }),
-      supabase.from("documents").select("*", { count: "exact", head: true }),
-    ]);
+  const [{ count: totalKaryawan }, { count: totalReads }] = await Promise.all([
+    supabase.from("karyawan").select("*", { count: "exact", head: true }),
+    supabase.from("document_reads").select("*", { count: "exact", head: true }),
+  ]);
   const kCount = totalKaryawan ?? 0;
-  const dCount = totalDocs ?? 0;
+
+  // Audience per dokumen + rata-rata kepatuhan dengan aturan denominator:
+  // dokumen bertarget → headcount dept target; dokumen semua → seluruh karyawan.
+  const targetedDepts = new Set<string>();
+  for (const t of accessMap.values()) for (const d of t) targetedDepts.add(d);
+  const headcount = new Map<string, number>();
+  if (targetedDepts.size > 0) {
+    for (let f = 0; ; f += 1000) {
+      const { data } = await supabase.from("karyawan").select("nm_dept").range(f, f + 999);
+      if (!data || data.length === 0) break;
+      for (const r of data) {
+        const d = String(r.nm_dept ?? "").trim().toUpperCase();
+        if (d) headcount.set(d, (headcount.get(d) ?? 0) + 1);
+      }
+      if (data.length < 1000) break;
+    }
+  }
+  const audienceOf = (targets: string[]) =>
+    targets.length === 0
+      ? kCount
+      : targets.reduce((s, d) => s + (headcount.get(d.toUpperCase()) ?? 0), 0);
 
   // Hitung progres hanya untuk dokumen di halaman ini (1 query kecil)
   const ids = (docs ?? []).map((d) => d.id);
@@ -61,11 +115,20 @@ export async function GET(req: Request) {
     }
   }
 
-  const result = (docs ?? []).map((d) => ({
-    ...d,
-    total_baca: counts[d.id] ?? 0,
-  }));
-  const total = q ? (count ?? 0) : dCount;
+  let audienceSum = 0;
+  for (const [, t] of accessMap.entries()) {
+    if (!me.is_admin && t.length > 0 && !t.includes(userDept)) continue;
+    audienceSum += audienceOf(t);
+  }
+  const result = (docs ?? []).map((d) => {
+    const raw = (accessMap.get(d.id) ?? []).map((x) => String(x).trim().toUpperCase()).filter(Boolean);
+    const targets = Array.isArray(d.target_depts) && d.target_depts.length > 0
+      ? d.target_depts.map((x: unknown) => String(x).trim().toUpperCase()).filter(Boolean)
+      : raw;
+    const audience = audienceOf(targets);
+    return { ...d, total_baca: counts[d.id] ?? 0, audience };
+  });
+  const total = count ?? 0;
   return NextResponse.json({
     dokumen: result,
     totalKaryawan: kCount,
@@ -73,10 +136,10 @@ export async function GET(req: Request) {
     limit,
     total,
     totalPages: Math.max(1, Math.ceil(total / limit)),
-    // Rata-rata kepatuhan global (ringan: 2 query count)
+    // Rata-rata kepatuhan global (denominator = jumlah audience semua dokumen tampil)
     avgCompliance:
-      dCount > 0 && kCount > 0
-        ? Math.min(100, Math.round(((totalReads ?? 0) / (dCount * kCount)) * 100))
+      audienceSum > 0
+        ? Math.min(100, Math.round(((totalReads ?? 0) / audienceSum) * 100))
         : 0,
   });
 }
@@ -94,6 +157,23 @@ export async function POST(req: Request) {
   const file = form.get("file") as File | null;
 
   if (!judul) return NextResponse.json({ error: "Judul wajib diisi" }, { status: 400 });
+
+  // Target departemen: JSON array kode dept, kosong = semua dept boleh.
+  let target_depts: string[] | null = null;
+  const rawTarget = String(form.get("target_depts") ?? "").trim();
+  if (rawTarget) {
+    try {
+      const parsed: unknown = JSON.parse(rawTarget);
+      if (Array.isArray(parsed)) {
+        const clean = [...new Set(
+          parsed.map((x) => String(x).trim().toUpperCase()).filter((x) => /^[A-Z0-9]{2,10}$/.test(x))
+        )].slice(0, 20);
+        if (clean.length > 0) target_depts = clean;
+      }
+    } catch {
+      return NextResponse.json({ error: "Format target departemen tidak valid" }, { status: 400 });
+    }
+  }
 
   const supabase = supabaseAdmin();
   let file_url: string | null = null;
@@ -162,7 +242,7 @@ export async function POST(req: Request) {
 
   const { data, error } = await supabase
     .from("documents")
-    .insert({ judul, nomor_dokumen, kategori, deskripsi, file_url, file_name, drive_file_id, created_by_nrp: nrp })
+    .insert({ judul, nomor_dokumen, kategori, deskripsi, file_url, file_name, drive_file_id, target_depts, created_by_nrp: nrp })
     .select()
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

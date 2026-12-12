@@ -1,16 +1,17 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { requireSession, sanitizeLike } from "@/lib/guards";
+import { getSessionUser, sanitizeLike } from "@/lib/guards";
 
 // Kolom ringan untuk daftar (tanpa deskripsi). Urutan unread-first
 // dihitung di memori dari id + read_at agar tidak narik full rows.
 const LIST_COLS =
-  "id,judul,nomor_dokumen,kategori,file_url,file_name,drive_file_id,wajib_baca,created_at";
+  "id,judul,nomor_dokumen,kategori,file_url,file_name,drive_file_id,target_depts,wajib_baca,created_at";
 
 export async function GET(req: Request) {
-  const session = await requireSession();
-  if (session instanceof NextResponse) return session;
-  const nrp = session;
+  const me = await getSessionUser();
+  if (me instanceof NextResponse) return me;
+  const nrp = me.nrp;
+  const userDept = (me.nm_dept ?? "").trim().toUpperCase();
 
   const u = new URL(req.url);
   const q = sanitizeLike(u.searchParams.get("q") ?? "").toLowerCase();
@@ -30,6 +31,7 @@ export async function GET(req: Request) {
     kategori: string | null;
     file_name: string | null;
     drive_file_id: string | null;
+    target_depts: string[] | null;
     wajib_baca: boolean;
     created_at: string;
   };
@@ -46,6 +48,16 @@ export async function GET(req: Request) {
     if (docs.length < 1000) break;
   }
 
+  // Filter dept: NULL/kosong = semua boleh. Admin lewati filter.
+  const visibleDocs = me.is_admin
+    ? allDocs
+    : allDocs.filter((d) => {
+        const t = Array.isArray(d.target_depts)
+          ? d.target_depts.map((x) => String(x).trim().toUpperCase()).filter(Boolean)
+          : [];
+        return t.length === 0 || t.includes(userDept);
+      });
+
   const allReads: { document_id: string; read_at: string }[] = [];
   for (let from = 0; ; from += 1000) {
     const { data: reads } = await supabase
@@ -59,7 +71,9 @@ export async function GET(req: Request) {
   }
   const map = new Map(allReads.map((r) => [r.document_id, r.read_at]));
 
-  let rows = allDocs.map((d) => ({ ...d, read_at: map.get(d.id) ?? null }));
+  let rows = visibleDocs.map((d) => ({ ...d, read_at: map.get(d.id) ?? null }));
+  // Jangan bocorkan array target ke client umum (cukup admin di monitoring).
+  for (const r of rows) delete (r as { target_depts?: unknown }).target_depts;
   const sudahCount = rows.filter((r) => r.read_at).length;
   const totalDocs = rows.length;
 
