@@ -52,16 +52,7 @@ export default function LoginPage() {
 
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#edf1fc] px-4 py-12">
-      {/* Subtle decorative background */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-100/60 via-slate-50 to-slate-100"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-blue-500/10 blur-3xl"
-      />
-
+      {/* Subtle flat background decoration (tanpa gradien) */}
       <div className="relative w-full max-w-md animate-modal-in">
         {/* Brand header */}
         <div className="mb-8 flex flex-col items-center text-center">

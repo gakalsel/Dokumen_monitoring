@@ -115,7 +115,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen bg-[#edf1fc]">
       {/* Desktop Left Sidebar */}
       <aside
-        className={`hidden md:flex flex-col shrink-0 sticky top-0 h-screen bg-gradient-to-b from-blue-800 via-blue-900 to-blue-950 text-white transition-all duration-200 ${
+        className={`hidden md:flex flex-col shrink-0 sticky top-0 h-screen bg-[#1e2a8a] text-white transition-all duration-200 ${
           collapsed ? "w-20" : "w-64"
         }`}
       >
@@ -297,7 +297,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           />
 
           {/* Drawer Panel */}
-          <aside className="relative z-10 flex w-72 max-w-[82vw] flex-col bg-gradient-to-b from-blue-800 via-blue-900 to-blue-950 text-white shadow-2xl">
+          <aside className="relative z-10 flex w-72 max-w-[82vw] flex-col bg-[#1e2a8a] text-white shadow-2xl">
             <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-0.5 shadow-sm">
