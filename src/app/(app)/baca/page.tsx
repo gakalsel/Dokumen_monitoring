@@ -227,7 +227,7 @@ export default function BacaPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Cari judul, nomor dokumen, atau kategori..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs outline-none transition-all focus:border-red-500 focus:ring-4 focus:ring-red-500/10"
+              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs outline-none transition-all focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
             />
             {q && (
               <button
@@ -255,7 +255,7 @@ export default function BacaPage() {
                   onClick={() => switchFilter(tab.key)}
                   className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3 py-2 sm:py-1.5 text-xs font-medium transition-all cursor-pointer ${
                     active
-                      ? "bg-red-600 text-white shadow-xs"
+                      ? "bg-blue-600 text-white shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
@@ -379,7 +379,7 @@ export default function BacaPage() {
                           }}
                           className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                             isUnread
-                              ? "bg-red-600 text-white hover:bg-red-700"
+                              ? "bg-blue-600 text-white hover:bg-blue-700"
                               : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                           }`}
                         >
@@ -422,7 +422,7 @@ export default function BacaPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <button
                               onClick={() => setSelected(d)}
-                              className="text-left text-sm font-semibold text-slate-900 hover:text-red-600 transition-colors cursor-pointer"
+                              className="text-left text-sm font-semibold text-slate-900 hover:text-blue-600 transition-colors cursor-pointer"
                             >
                               {d.judul}
                             </button>
@@ -465,7 +465,7 @@ export default function BacaPage() {
                       <div className="flex items-center gap-2 shrink-0 ml-4">
                         <button
                           onClick={() => setSelected(d)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:border-red-200 hover:bg-red-50/40 hover:text-red-600 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:border-blue-200 hover:bg-blue-50/40 hover:text-blue-600 cursor-pointer"
                         >
                           <IconEye className="h-3.5 w-3.5" />
                           <span>Detail</span>

@@ -270,7 +270,7 @@ export default function MonitoringPage() {
                     .catch(() => {});
                 }
               }}
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-red-600/20 transition-all hover:bg-red-700 active:scale-[0.99] cursor-pointer"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-all hover:bg-blue-700 active:scale-[0.99] cursor-pointer"
             >
               <IconPlus className="h-4 w-4" />
               <span>Tambah Dokumen</span>
@@ -285,7 +285,7 @@ export default function MonitoringPage() {
               <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">
                 Dokumen
               </span>
-              <div className="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 text-red-600">
+              <div className="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
                 <IconFileText className="h-4 w-4" />
               </div>
             </div>
@@ -343,7 +343,7 @@ export default function MonitoringPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Cari judul, nomor dokumen, atau kategori..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs outline-none transition-all focus:border-red-500 focus:ring-4 focus:ring-red-500/10"
+              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs outline-none transition-all focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
             />
             {q && (
               <button
@@ -405,7 +405,7 @@ export default function MonitoringPage() {
                       <div className="flex items-start justify-between gap-2">
                         <button
                           onClick={() => openDetail(d)}
-                          className="text-left text-sm font-semibold text-slate-900 hover:text-red-600 transition-colors cursor-pointer leading-snug"
+                          className="text-left text-sm font-semibold text-slate-900 hover:text-blue-600 transition-colors cursor-pointer leading-snug"
                         >
                           {d.judul}
                         </button>
@@ -419,7 +419,7 @@ export default function MonitoringPage() {
                       {targets.length > 0 && (
                         <div className="flex flex-wrap gap-1">
                           {targets.map((t) => (
-                            <span key={t} className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
+                            <span key={t} className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-600/20">
                               {t}
                             </span>
                           ))}
@@ -458,7 +458,7 @@ export default function MonitoringPage() {
                       <div className={`grid gap-2 pt-2 border-t border-slate-100 ${isAdmin ? "grid-cols-2" : "grid-cols-1"}`}>
                         <button
                           onClick={() => openDetail(d)}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:border-red-200 hover:bg-red-50/40 hover:text-red-600 cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:border-blue-200 hover:bg-blue-50/40 hover:text-blue-600 cursor-pointer"
                         >
                           <IconEye className="h-3.5 w-3.5" />
                           <span>Pembaca</span>
@@ -481,7 +481,7 @@ export default function MonitoringPage() {
               {/* Desktop / Tablet Table View */}
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <thead className="bg-blue-700 text-xs font-semibold text-white">
                     <tr>
                       <th className="px-6 py-3.5">Dokumen</th>
                       <th className="px-4 py-3.5">Kategori</th>
@@ -503,7 +503,7 @@ export default function MonitoringPage() {
                           <td className="px-6 py-4">
                             <button
                               onClick={() => openDetail(d)}
-                              className="text-left font-semibold text-slate-900 hover:text-red-600 transition-colors cursor-pointer"
+                              className="text-left font-semibold text-slate-900 hover:text-blue-600 transition-colors cursor-pointer"
                             >
                               {d.judul}
                             </button>
@@ -521,7 +521,7 @@ export default function MonitoringPage() {
                               {targets.length > 0 && (
                                 <span className="inline-flex items-center gap-1">
                                   {targets.map((t) => (
-                                    <span key={t} className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
+                                    <span key={t} className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-600/20">
                                       {t}
                                     </span>
                                   ))}
@@ -554,7 +554,7 @@ export default function MonitoringPage() {
                             <div className="inline-flex items-center gap-2">
                               <button
                                 onClick={() => openDetail(d)}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:border-red-200 hover:bg-red-50/40 hover:text-red-600 cursor-pointer"
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:border-blue-200 hover:bg-blue-50/40 hover:text-blue-600 cursor-pointer"
                               >
                                 <IconEye className="h-3.5 w-3.5" />
                                 <span>Pembaca</span>
@@ -644,7 +644,7 @@ export default function MonitoringPage() {
             <form onSubmit={handleAdd} className="p-6 space-y-4">
               <div>
                 <label htmlFor="doc-judul" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
-                  Judul Dokumen <span className="text-red-500">*</span>
+                  Judul Dokumen <span className="text-blue-500">*</span>
                 </label>
                 <input
                   id="doc-judul"
@@ -654,7 +654,7 @@ export default function MonitoringPage() {
                     if (formError) setFormError("");
                   }}
                   placeholder="cth: SOP Keselamatan Kerja Area Tambang"
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-red-500 focus:bg-white focus:ring-4 focus:ring-red-500/10"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
                 />
               </div>
 
@@ -668,7 +668,7 @@ export default function MonitoringPage() {
                     value={nomor}
                     onChange={(e) => setNomor(e.target.value)}
                     placeholder="cth: SOP-HSE-012"
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-red-500 focus:bg-white focus:ring-4 focus:ring-red-500/10"
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
                   />
                 </div>
                 <div>
@@ -680,7 +680,7 @@ export default function MonitoringPage() {
                     value={kategori}
                     onChange={(e) => setKategori(e.target.value)}
                     placeholder="cth: HSE / HR / Operasional"
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-red-500 focus:bg-white focus:ring-4 focus:ring-red-500/10"
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
                   />
                 </div>
               </div>
@@ -695,7 +695,7 @@ export default function MonitoringPage() {
                   onChange={(e) => setDeskripsi(e.target.value)}
                   placeholder="Jelaskan secara singkat isi atau tujuan dokumen ini..."
                   rows={3}
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-red-500 focus:bg-white focus:ring-4 focus:ring-red-500/10"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
                 />
               </div>
 
@@ -723,11 +723,11 @@ export default function MonitoringPage() {
                         aria-pressed={on}
                         className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                           on
-                            ? "bg-red-600 text-white shadow-sm"
+                            ? "bg-blue-600 text-white shadow-sm"
                             : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                         }`}
                       >
-                        {d.dept} <span className={on ? "text-red-100" : "text-slate-400"}>· {d.jumlah}</span>
+                        {d.dept} <span className={on ? "text-blue-100" : "text-slate-400"}>· {d.jumlah}</span>
                       </button>
                     );
                   })}
@@ -738,8 +738,8 @@ export default function MonitoringPage() {
                 <span id="doc-file-label" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
                   Lampiran File (PDF / Gambar, maks 10MB)
                 </span>
-                <label htmlFor="doc-file" aria-labelledby="doc-file-label" className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 py-5 text-center transition-colors hover:border-red-400 hover:bg-red-50/30">
-                  <IconUploadCloud className="h-7 w-7 text-red-500 mb-1.5" />
+                <label htmlFor="doc-file" aria-labelledby="doc-file-label" className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 py-5 text-center transition-colors hover:border-blue-400 hover:bg-blue-50/30">
+                  <IconUploadCloud className="h-7 w-7 text-blue-500 mb-1.5" />
                   {file ? (
                     <div className="space-y-0.5">
                       <p className="text-sm font-medium text-slate-800">
@@ -804,7 +804,7 @@ export default function MonitoringPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-red-600/20 hover:bg-red-700 disabled:opacity-60 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
                 >
                   {saving ? (
                     <>

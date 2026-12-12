@@ -112,10 +112,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const visibleNav = NAV_ITEMS.filter((item) => !item.adminOnly || user?.is_admin);
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen bg-[#edf1fc]">
       {/* Desktop Left Sidebar */}
       <aside
-        className={`hidden md:flex flex-col shrink-0 sticky top-0 h-screen bg-gradient-to-b from-red-800 via-red-900 to-red-950 text-white transition-all duration-200 ${
+        className={`hidden md:flex flex-col shrink-0 sticky top-0 h-screen bg-gradient-to-b from-blue-800 via-blue-900 to-blue-950 text-white transition-all duration-200 ${
           collapsed ? "w-20" : "w-64"
         }`}
       >
@@ -141,7 +141,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 <span className="block text-sm font-bold tracking-tight text-white truncate">
                   SIRDOK
                 </span>
-                <span className="block text-[10px] font-medium text-red-100/80 truncate">
+                <span className="block text-[10px] font-medium text-blue-100/80 truncate">
                   Sistem Informasi Read Dokumen
                 </span>
               </div>
@@ -176,7 +176,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           {/* Sidebar Navigation */}
         <nav className="flex-1 space-y-1.5 px-3 py-5">
           {!collapsed && (
-            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-red-200/60">
+            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-blue-200/60">
               Menu Utama
             </p>
           )}
@@ -192,13 +192,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   collapsed ? "justify-center px-2" : ""
                 } ${
                   active
-                    ? "bg-white text-red-700 font-semibold shadow-md shadow-red-950/25"
-                    : "text-red-100/85 font-medium hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-blue-700 font-semibold shadow-md shadow-blue-950/25"
+                    : "text-blue-100/85 font-medium hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <Icon
                   className={`h-5 w-5 shrink-0 ${
-                    active ? "text-red-600" : "text-red-200/80"
+                    active ? "text-blue-600" : "text-blue-200/80"
                   }`}
                 />
                 {!collapsed && <span className="truncate">{item.label}</span>}
@@ -250,7 +250,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
             {user && (
               <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50/80 py-1 pl-1 pr-2.5 sm:pr-3">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-50 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-200/70">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-semibold text-blue-700 ring-1 ring-inset ring-blue-200/70">
                   {initials}
                 </div>
                 <div className="hidden sm:block leading-tight">
@@ -269,7 +269,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <button
               onClick={handleLogout}
               disabled={loggingOut}
-              className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 hover:text-red-600 hover:border-red-200 disabled:opacity-50 cursor-pointer"
+              className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 hover:text-blue-600 hover:border-blue-200 disabled:opacity-50 cursor-pointer"
               title="Keluar dari akun"
             >
               <IconLogOut className="h-4 w-4" />
@@ -297,7 +297,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           />
 
           {/* Drawer Panel */}
-          <aside className="relative z-10 flex w-72 max-w-[82vw] flex-col bg-gradient-to-b from-red-800 via-red-900 to-red-950 text-white shadow-2xl">
+          <aside className="relative z-10 flex w-72 max-w-[82vw] flex-col bg-gradient-to-b from-blue-800 via-blue-900 to-blue-950 text-white shadow-2xl">
             <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-0.5 shadow-sm">
@@ -313,14 +313,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   <span className="block text-sm font-bold tracking-tight text-white truncate">
                     SIRDOK
                   </span>
-                  <span className="block text-[10px] font-medium text-red-100/80 truncate">
+                  <span className="block text-[10px] font-medium text-blue-100/80 truncate">
                     Sistem Informasi Read Dokumen
                   </span>
                 </div>
               </div>
               <button
                 onClick={() => setMobileOpen(false)}
-                className="rounded-lg p-1.5 text-red-100 hover:bg-white/10 hover:text-white cursor-pointer"
+                className="rounded-lg p-1.5 text-blue-100 hover:bg-white/10 hover:text-white cursor-pointer"
                 aria-label="Tutup menu"
               >
                 <IconX className="h-5 w-5" />
@@ -328,7 +328,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </div>
 
             <nav className="flex-1 space-y-1.5 px-3 py-5">
-              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-red-200/60">
+              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-blue-200/60">
                 Menu Utama
               </p>
               {visibleNav.map((item) => {
@@ -341,13 +341,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
                     onClick={() => setMobileOpen(false)}
                     className={`flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm transition-all ${
                       active
-                        ? "bg-white text-red-700 font-semibold shadow-md"
-                        : "text-red-100/90 font-medium hover:bg-white/10 hover:text-white"
+                        ? "bg-white text-blue-700 font-semibold shadow-md"
+                        : "text-blue-100/90 font-medium hover:bg-white/10 hover:text-white"
                     }`}
                   >
                     <Icon
                       className={`h-5 w-5 shrink-0 ${
-                        active ? "text-red-600" : "text-red-200/80"
+                        active ? "text-blue-600" : "text-blue-200/80"
                       }`}
                     />
                     <span>{item.label}</span>
@@ -362,7 +362,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   <p className="text-xs font-semibold text-white truncate">
                     {user.nm_karyawan || `NRP ${user.nrp}`}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-red-100/80 truncate">
+                  <p className="mt-0.5 text-[11px] text-blue-100/80 truncate">
                     NRP {user.nrp}
                     {user.nm_dept ? ` • ${user.nm_dept}` : ""}
                   </p>

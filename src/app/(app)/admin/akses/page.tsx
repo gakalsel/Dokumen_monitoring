@@ -130,7 +130,7 @@ export default function KelolaAksesPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Cari nama / NRP / dept..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs outline-none transition-all focus:border-red-500 focus:ring-4 focus:ring-red-500/10"
+              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs outline-none transition-all focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
             />
             {q && (
               <button
@@ -173,7 +173,7 @@ export default function KelolaAksesPage() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <thead className="bg-blue-700 text-xs font-semibold text-white">
                   <tr>
                     <th className="px-6 py-3.5">Karyawan</th>
                     <th className="px-4 py-3.5 hidden md:table-cell">Dept / Jabatan</th>
@@ -204,7 +204,7 @@ export default function KelolaAksesPage() {
                             title={k.is_admin ? "Klik untuk cabut admin" : "Klik untuk jadikan admin"}
                             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer ${
                               k.is_admin
-                                ? "bg-red-600 text-white shadow-sm hover:bg-red-700"
+                                ? "bg-blue-600 text-white shadow-sm hover:bg-blue-700"
                                 : "bg-slate-100 text-slate-500 hover:bg-slate-200"
                             }`}
                           >

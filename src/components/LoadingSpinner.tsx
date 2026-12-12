@@ -3,7 +3,7 @@
 type Props = {
   /** Diameter dalam px. Default 40. */
   size?: number;
-  /** Warna lingkaran. Default indigo-600. */
+  /** Warna lingkaran. Default blue-600. */
   className?: string;
   /** Teks kecil di bawah spinner. */
   label?: string;
@@ -14,7 +14,7 @@ type Props = {
  * rotate) yang jalan di compositor thread GPU, tanpa JS per-frame dan tanpa
  * backdrop-blur, jadi tidak membebani rendering.
  */
-export default function LoadingSpinner({ size = 40, className = "text-indigo-600", label }: Props) {
+export default function LoadingSpinner({ size = 40, className = "text-blue-600", label }: Props) {
   return (
     <div
       className="flex flex-col items-center justify-center gap-2.5"

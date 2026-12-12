@@ -130,7 +130,7 @@ export default function DokumenDetailModal({
         {/* Modal Header */}
         <div className="flex items-start justify-between gap-3 sm:gap-4 border-b border-slate-200 px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="flex items-start gap-3.5 min-w-0">
-            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
+            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
               <IconFileText className="h-5 w-5" />
             </div>
             <div className="min-w-0">
@@ -154,7 +154,7 @@ export default function DokumenDetailModal({
                   </span>
                 )}
                 {dokumen.kategori && (
-                  <span className="rounded bg-red-50 px-1.5 py-0.5 font-medium text-red-700">
+                  <span className="rounded bg-blue-50 px-1.5 py-0.5 font-medium text-blue-700">
                     {dokumen.kategori}
                   </span>
                 )}
@@ -214,7 +214,7 @@ export default function DokumenDetailModal({
                         href={fileUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
                       >
                         <span>Buka di Tab Baru</span>
                         <IconExternalLink className="h-3.5 w-3.5" />
@@ -238,7 +238,7 @@ export default function DokumenDetailModal({
                         href={fileUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
                       >
                         <span>Buka di Tab Baru</span>
                         <IconExternalLink className="h-3.5 w-3.5" />
@@ -250,7 +250,7 @@ export default function DokumenDetailModal({
                       className="hidden sm:block h-[52vh] w-full"
                     />
                     <div className="sm:hidden flex flex-col items-center justify-center gap-3 p-6 text-center bg-slate-50">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-600">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
                         <IconFileText className="h-6 w-6" />
                       </div>
                       <div>
@@ -265,7 +265,7 @@ export default function DokumenDetailModal({
                         href={fileUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 transition-colors"
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
                       >
                         <span>Buka Dokumen PDF</span>
                         <IconExternalLink className="h-4 w-4" />
@@ -275,7 +275,7 @@ export default function DokumenDetailModal({
                 ) : (
                   <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-4">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200 text-red-600">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200 text-blue-600">
                         <IconFileText className="h-5 w-5" />
                       </div>
                       <div className="min-w-0">
@@ -291,7 +291,7 @@ export default function DokumenDetailModal({
                       href={fileUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 transition-colors"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition-colors"
                     >
                       <span>Buka / Unduh</span>
                       <IconExternalLink className="h-3.5 w-3.5" />
@@ -311,7 +311,7 @@ export default function DokumenDetailModal({
                       setLoadingFile(true);
                       setRetryKey((k) => k + 1);
                     }}
-                    className="mt-1 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                    className="mt-1 rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 cursor-pointer"
                   >
                     Coba lagi
                   </button>
@@ -337,14 +337,14 @@ export default function DokumenDetailModal({
             ) : (
               <label
                 htmlFor={`ack-${dokumen.id}`}
-                className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left transition-colors hover:border-red-300 has-checked:border-red-500 has-checked:bg-red-50/60"
+                className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left transition-colors hover:border-blue-300 has-checked:border-blue-500 has-checked:bg-blue-50/60"
               >
                 <input
                   id={`ack-${dokumen.id}`}
                   type="checkbox"
                   checked={ack}
                   onChange={(e) => setAck(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-red-600"
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-blue-600"
                 />
                 <span className="text-xs leading-relaxed text-slate-700">
                   Saya menyatakan sudah membaca dan memahami dokumen{" "}
@@ -369,7 +369,7 @@ export default function DokumenDetailModal({
                 onClick={handleMark}
                 disabled={marking || !ack}
                 title={!ack ? "Centang pernyataan sudah membaca terlebih dahulu" : undefined}
-                className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-red-600/20 hover:bg-red-700 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 {marking ? (
                   <>
