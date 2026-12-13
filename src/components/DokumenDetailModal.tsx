@@ -158,11 +158,6 @@ export default function DokumenDetailModal({
                 >
                   {dokumen.judul}
                 </h2>
-                {dokumen.wajib_baca && (
-                  <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">
-                    Wajib Baca
-                  </span>
-                )}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                 {dokumen.nomor_dokumen && (

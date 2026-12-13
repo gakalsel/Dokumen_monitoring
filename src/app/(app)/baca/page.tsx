@@ -338,11 +338,6 @@ export default function BacaPage() {
                             )}
                             <span>{isUnread ? "Belum dibaca" : "Sudah dibaca"}</span>
                           </span>
-                          {d.wajib_baca && (
-                            <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">
-                              Wajib
-                            </span>
-                          )}
                         </div>
                         {d.kategori && (
                           <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
@@ -427,11 +422,6 @@ export default function BacaPage() {
                             >
                               {d.judul}
                             </button>
-                            {d.wajib_baca && (
-                              <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">
-                                Wajib
-                              </span>
-                            )}
                             <span
                               className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
                                 isUnread
