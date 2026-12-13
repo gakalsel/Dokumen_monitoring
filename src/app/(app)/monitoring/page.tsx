@@ -56,8 +56,9 @@ export default function MonitoringPage() {
   const [q, setQ] = useState("");
   const [toast, setToast] = useState<ToastState>(null);
 
-  // Add Document Modal
+  // Add Document Modal (wizard 2 langkah agar form tidak terlalu panjang).
   const [showForm, setShowForm] = useState(false);
+  const [formStep, setFormStep] = useState<1 | 2>(1);
   const [judul, setJudul] = useState("");
   const [nomor, setNomor] = useState("");
   const [kategori, setKategori] = useState("");
@@ -68,6 +69,34 @@ export default function MonitoringPage() {
   const [loadingTarget, setLoadingTarget] = useState(false);
   const [targetDepts, setTargetDepts] = useState<string[]>([]);
   const [targetComps, setTargetComps] = useState<string[]>([]);
+  // Wizard tambah dokumen: langkah 1 = data dokumen, langkah 2 = soal kuis.
+  function openForm() {
+    setFormError("");
+    setTargetDepts([]);
+    setTargetComps([]);
+    setQuizWajib(false);
+    setPassingScore(70);
+    setKuisSoal([]);
+    setFormStep(1);
+    setShowForm(true);
+    loadTargetOptions();
+  }
+
+  function closeForm() {
+    if (saving) return;
+    setShowForm(false);
+    setFormStep(1);
+  }
+
+  /** Validasi ringan langkah 1 sebelum lanjut ke langkah 2. */
+  function goStep2() {
+    if (!judul.trim()) {
+      setFormError("Judul dokumen wajib diisi.");
+      return;
+    }
+    setFormError("");
+    setFormStep(2);
+  }
 
   // Kuis pemahaman (opsional) saat tambah dokumen.
   type KuisSoalDraft = { pertanyaan: string; opsi: string[]; kunci: number };
@@ -244,6 +273,7 @@ export default function MonitoringPage() {
       setQuizWajib(false);
       setPassingScore(70);
       setKuisSoal([]);
+      setFormStep(1);
       setShowForm(false);
       if (json.storage === "supabase" && file) {
         showToast("error", `Drive gagal (${json.driveWarning || "tidak dikonfigurasi"}) — file tersimpan di cadangan Supabase.`);
@@ -403,13 +433,7 @@ export default function MonitoringPage() {
           </div>
           {isAdmin && (
             <button
-              onClick={() => {
-                setFormError("");
-                setTargetDepts([]);
-                setTargetComps([]);
-                setShowForm(true);
-                loadTargetOptions();
-              }}
+              onClick={openForm}
               className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-all hover:bg-blue-700 active:scale-[0.99] cursor-pointer"
             >
               <IconPlus className="h-4 w-4" />
@@ -776,32 +800,43 @@ export default function MonitoringPage() {
       {showForm && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-fade-in"
-          onClick={() => !saving && setShowForm(false)}
+          onClick={closeForm}
           role="dialog"
           aria-modal="true"
         >
           <div
-            className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl animate-modal-in"
+            className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl animate-modal-in"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 shrink-0">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">
-                  Tambah Dokumen Baru
+                  {formStep === 1 ? "Tambah Dokumen Baru" : "Soal Kuis Pemahaman"}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Unggah dokumen untuk didistribusikan ke karyawan.
+                  {formStep === 1
+                    ? "Langkah 1 dari 2 — Data dokumen"
+                    : "Langkah 2 dari 2 — Pertanyaan & kunci jawaban"}
                 </p>
               </div>
               <button
-                onClick={() => !saving && setShowForm(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                onClick={closeForm}
+                disabled={saving}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer disabled:opacity-50"
+                aria-label="Tutup"
               >
                 <IconX className="h-5 w-5" />
               </button>
             </div>
+            {/* Indikator langkah */}
+            <div className="flex items-center gap-2 px-6 pt-4 shrink-0" aria-hidden="true">
+              <div className={`h-1.5 flex-1 rounded-full ${formStep >= 1 ? "bg-blue-600" : "bg-slate-200"}`} />
+              <div className={`h-1.5 flex-1 rounded-full ${formStep >= 2 ? "bg-blue-600" : "bg-slate-200"}`} />
+            </div>
 
-            <form onSubmit={handleAdd} className="p-6 space-y-4">
+            <form onSubmit={handleAdd} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+              {formStep === 1 ? (
+                <>
               <div>
                 <label htmlFor="doc-judul" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
                   Judul Dokumen <span className="text-blue-500">*</span>
@@ -927,71 +962,13 @@ export default function MonitoringPage() {
                       <span className="text-[11px] text-slate-400">default 70</span>
                     </div>
 
-                    <div className="space-y-3">
-                      {kuisSoal.map((s, si) => (
-                        <div key={si} className="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-slate-700">Soal {si + 1}</span>
-                            <button
-                              type="button"
-                              onClick={() => setKuisSoal((p) => p.filter((_, i) => i !== si))}
-                              className="text-xs font-medium text-red-600 hover:text-red-700 cursor-pointer"
-                            >
-                              Hapus
-                            </button>
-                          </div>
-                          <textarea
-                            value={s.pertanyaan}
-                            onChange={(e) =>
-                              setKuisSoal((p) => p.map((x, i) => (i === si ? { ...x, pertanyaan: e.target.value } : x)))
-                            }
-                            placeholder="Tulis pertanyaan..."
-                            rows={2}
-                            className="w-full rounded-lg border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
-                          />
-                          <div className="space-y-1.5">
-                            {s.opsi.map((op, oi) => (
-                              <label key={oi} className="flex items-center gap-2 cursor-pointer">
-                                <input
-                                  type="radio"
-                                  name={`kunci-${si}`}
-                                  checked={s.kunci === oi}
-                                  onChange={() =>
-                                    setKuisSoal((p) => p.map((x, i) => (i === si ? { ...x, kunci: oi } : x)))
-                                  }
-                                  className="h-4 w-4 shrink-0 cursor-pointer accent-blue-600"
-                                  aria-label={`Jadikan opsi ${oi + 1} sebagai kunci`}
-                                />
-                                <input
-                                  value={op}
-                                  onChange={(e) =>
-                                    setKuisSoal((p) =>
-                                      p.map((x, i) =>
-                                        i === si
-                                          ? { ...x, opsi: x.opsi.map((o, j) => (j === oi ? e.target.value : o)) }
-                                          : x
-                                      )
-                                    )
-                                  }
-                                  placeholder={`Opsi ${String.fromCharCode(65 + oi)}${oi === 0 ? " (klik lingkaran untuk kunci)" : ""}`}
-                                  className="w-full rounded-lg border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
-                                />
-                              </label>
-                            ))}
-                          </div>
-                          <p className="text-[11px] text-slate-400">Klik lingkaran di kiri opsi untuk menandai kunci jawaban.</p>
-                        </div>
-                      ))}
-                      {kuisSoal.length < 30 && (
-                        <button
-                          type="button"
-                          onClick={tambahSoal}
-                          className="w-full rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-600 hover:border-blue-400 hover:text-blue-700 transition-colors cursor-pointer"
-                        >
-                          + Tambah Pertanyaan
-                        </button>
-                      )}
-                    </div>
+                    {kuisSoal.length > 0 ? (
+                      <p className="rounded-lg bg-blue-50 border border-blue-200 px-3 py-2 text-xs text-blue-800">
+                        <span className="font-bold">{kuisSoal.length} soal</span> sudah disiapkan — klik <span className="font-bold">Lanjut</span> untuk melihat / menambah soal di langkah 2.
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-slate-400">Aktifkan lalu klik Lanjut untuk mengisi pertanyaan di langkah 2.</p>
+                    )}
                   </>
                 )}
               </div>
@@ -1046,6 +1023,86 @@ export default function MonitoringPage() {
                   />
                 </label>
               </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  Daftar Pertanyaan <span className="normal-case font-normal text-slate-400">({kuisSoal.length}/30)</span>
+                </p>
+                <p className="mb-3 text-[11px] text-slate-400">Klik lingkaran di kiri opsi untuk menandai kunci jawaban yang benar.</p>
+                <div className="space-y-3">
+                  {kuisSoal.map((s, si) => (
+                    <div key={si} className="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-700">Soal {si + 1}</span>
+                        <button
+                          type="button"
+                          onClick={() => setKuisSoal((p) => p.filter((_, i) => i !== si))}
+                          className="text-xs font-medium text-red-600 hover:text-red-700 cursor-pointer"
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                      <textarea
+                        value={s.pertanyaan}
+                        onChange={(e) =>
+                          setKuisSoal((p) => p.map((x, i) => (i === si ? { ...x, pertanyaan: e.target.value } : x)))
+                        }
+                        placeholder="Tulis pertanyaan..."
+                        rows={2}
+                        className="w-full rounded-lg border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+                      />
+                      <div className="space-y-1.5">
+                        {s.opsi.map((op, oi) => (
+                          <label key={oi} className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="radio"
+                              name={`kunci-step2-${si}`}
+                              checked={s.kunci === oi}
+                              onChange={() =>
+                                setKuisSoal((p) => p.map((x, i) => (i === si ? { ...x, kunci: oi } : x)))
+                              }
+                              className="h-4 w-4 shrink-0 cursor-pointer accent-blue-600"
+                              aria-label={`Jadikan opsi ${oi + 1} sebagai kunci`}
+                            />
+                            <input
+                              value={op}
+                              onChange={(e) =>
+                                setKuisSoal((p) =>
+                                  p.map((x, i) =>
+                                    i === si
+                                      ? { ...x, opsi: x.opsi.map((o, j) => (j === oi ? e.target.value : o)) }
+                                      : x
+                                  )
+                                )
+                              }
+                              placeholder={`Opsi ${String.fromCharCode(65 + oi)}${oi === 0 ? " (klik lingkaran untuk kunci)" : ""}`}
+                              className="w-full rounded-lg border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {kuisSoal.length === 0 && (
+                    <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-6 text-center text-xs text-slate-400">
+                      Belum ada pertanyaan. Klik tombol di bawah untuk menambah soal pertama.
+                    </p>
+                  )}
+                  {kuisSoal.length < 30 && (
+                    <button
+                      type="button"
+                      onClick={tambahSoal}
+                      className="w-full rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-600 hover:border-blue-400 hover:text-blue-700 transition-colors cursor-pointer"
+                    >
+                      + Tambah Pertanyaan
+                    </button>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
 
               {formError && (
                 <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
@@ -1057,26 +1114,65 @@ export default function MonitoringPage() {
               <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowForm(false)}
+                  onClick={closeForm}
                   disabled={saving}
                   className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
                   Batal
                 </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
-                >
-                  {saving ? (
-                    <>
-                      <IconSpinner className="h-4 w-4 animate-spin" />
-                      <span>Menyimpan...</span>
-                    </>
+                {formStep === 1 ? (
+                  quizWajib ? (
+                    <button
+                      type="button"
+                      onClick={goStep2}
+                      disabled={saving}
+                      className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+                    >
+                      <span>Lanjut Isi Soal</span>
+                      <span aria-hidden="true">→</span>
+                    </button>
                   ) : (
-                    <span>Simpan Dokumen</span>
-                  )}
-                </button>
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+                    >
+                      {saving ? (
+                        <>
+                          <IconSpinner className="h-4 w-4 animate-spin" />
+                          <span>Menyimpan...</span>
+                        </>
+                      ) : (
+                        <span>Simpan Dokumen</span>
+                      )}
+                    </button>
+                  )
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => { setFormError(""); setFormStep(1); }}
+                      disabled={saving}
+                      className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                    >
+                      ← Kembali
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+                    >
+                      {saving ? (
+                        <>
+                          <IconSpinner className="h-4 w-4 animate-spin" />
+                          <span>Menyimpan...</span>
+                        </>
+                      ) : (
+                        <span>Simpan Dokumen</span>
+                      )}
+                    </button>
+                  </>
+                )}
               </div>
             </form>
           </div>
