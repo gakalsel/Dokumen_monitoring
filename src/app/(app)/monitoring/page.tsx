@@ -18,6 +18,7 @@ import {
   IconX,
 } from "@/components/Icons";
 import Toast, { type ToastState } from "@/components/Toast";
+import { successSwal } from "@/lib/swal";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import MultiSelectDropdown from "@/components/MultiSelectDropdown";
 import type { DocumentRow } from "@/types/db";
@@ -206,7 +207,7 @@ export default function MonitoringPage() {
       if (json.storage === "supabase" && file) {
         showToast("error", `Drive gagal (${json.driveWarning || "tidak dikonfigurasi"}) — file tersimpan di cadangan Supabase.`);
       } else {
-        showToast("success", "Dokumen baru berhasil ditambahkan");
+        await successSwal("Berhasil", "Dokumen baru berhasil ditambahkan.");
       }
       setDocsPage(1);
       load(1);
@@ -233,7 +234,7 @@ export default function MonitoringPage() {
         setRingkasan(null);
       }
       setDeleteTarget(null);
-      showToast("success", "Dokumen berhasil dihapus");
+      await successSwal("Berhasil", "Dokumen berhasil dihapus.");
       // Kalau halaman jadi kosong (hapus item terakhir), mundur 1 halaman
       if (docs.length <= 1 && docsPage > 1) gotoDocsPage(docsPage - 1);
       else load();

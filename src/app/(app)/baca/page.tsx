@@ -11,6 +11,7 @@ import {
   IconX,
 } from "@/components/Icons";
 import Toast, { type ToastState } from "@/components/Toast";
+import { successSwal } from "@/lib/swal";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import type { DocumentRow } from "@/types/db";
 
@@ -117,7 +118,7 @@ export default function BacaPage() {
       // Kalau lagi di tab "belum", barisnya tidak cocok lagi → muat ulang
       if (filter === "belum") load(page, q, filter);
       setSelected((s) => (s && s.id === id ? { ...s, read_at: now } : s));
-      showToast("success", "Dokumen berhasil ditandai sudah dibaca");
+      await successSwal("Berhasil", "Dokumen berhasil ditandai sudah dibaca.");
     } catch {
       showToast("error", "Terjadi kesalahan jaringan");
     }

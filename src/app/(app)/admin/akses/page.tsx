@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Toast, { type ToastState } from "@/components/Toast";
+import { confirmSwal, successSwal } from "@/lib/swal";
 import { IconAlertCircle, IconSearch, IconShieldCheck, IconUploadCloud, IconUsers, IconX } from "@/components/Icons";
 import type { Karyawan } from "@/types/db";
 
@@ -78,12 +79,14 @@ export default function KelolaAksesPage() {
 
   async function toggleAdmin(k: Karyawan) {
     const next = !k.is_admin;
-    if (
-      !next &&
-      !confirm(`Cabut hak admin ${k.nm_karyawan || k.nrp} (${k.nrp})?`)
-    ) {
-      return;
-    }
+    const ok = await confirmSwal({
+      title: next ? "Jadikan admin?" : "Cabut hak admin?",
+      text: next
+        ? `${k.nm_karyawan || k.nrp} (${k.nrp}) akan bisa tambah/hapus dokumen dan melihat daftar pembaca.`
+        : `Hak admin ${k.nm_karyawan || k.nrp} (${k.nrp}) akan dicabut.`,
+      confirmText: next ? "Ya, jadikan admin" : "Ya, cabut",
+    });
+    if (!ok) return;
     setSavingNrp(k.nrp);
     try {
       const res = await fetch("/api/admin/karyawan", {
@@ -94,11 +97,9 @@ export default function KelolaAksesPage() {
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Gagal menyimpan");
       setRows((prev) => prev.map((r) => (r.nrp === k.nrp ? { ...r, is_admin: next } : r)));
-      showToast(
-        "success",
-        next
-          ? `${k.nrp} sekarang admin`
-          : `Hak admin ${k.nrp} dicabut`
+      await successSwal(
+        "Berhasil",
+        next ? `${k.nrp} sekarang admin.` : `Hak admin ${k.nrp} dicabut.`
       );
     } catch (e) {
       showToast("error", (e as Error).message || "Gagal menyimpan");
@@ -139,7 +140,11 @@ export default function KelolaAksesPage() {
       if (!res.ok) throw new Error(json.error || "Import gagal");
       setImportResult(json);
       setImportFile(null);
-      showToast("success", `Import selesai: ${json.imported} data masuk, ${json.skipped} dilewati.`);
+      setShowImport(false);
+      await successSwal(
+        "Import selesai",
+        `${json.imported} data masuk, ${json.skipped} dilewati.`
+      );
       setPage(1);
       load(1, q);
     } catch (err) {
