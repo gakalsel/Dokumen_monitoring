@@ -100,6 +100,37 @@ export async function GET(
     sudah = perDept.reduce((s, r) => s + r.sudah, 0);
   }
 
+  // Ringkasan kuis (murah: agregasi dari tabel attempts yang kecil).
+  const kuis: { ada: boolean; peserta: number; rataNilai: number; lulus: number } = {
+    ada: false,
+    peserta: 0,
+    rataNilai: 0,
+    lulus: 0,
+  };
+  {
+    const { count: nSoal } = await supabase
+      .from("quiz_questions")
+      .select("id", { count: "exact", head: true })
+      .eq("document_id", id);
+    if ((nSoal ?? 0) > 0) {
+      kuis.ada = true;
+      const vals: { skor: number; lulus: boolean }[] = [];
+      for (let f = 0; ; f += 1000) {
+        const { data: atts, error: aErr } = await supabase
+          .from("quiz_attempts")
+          .select("skor, lulus")
+          .eq("document_id", id)
+          .range(f, f + 999);
+        if (aErr || !atts || atts.length === 0) break;
+        vals.push(...atts);
+        if (atts.length < 1000) break;
+      }
+      kuis.peserta = vals.length;
+      kuis.lulus = vals.filter((v) => v.lulus).length;
+      kuis.rataNilai = vals.length > 0 ? Math.round(vals.reduce((s, v) => s + v.skor, 0) / vals.length) : 0;
+    }
+  }
+
   return NextResponse.json({
     dokumenId: id,
     judul: (doc as { judul: string }).judul,
@@ -109,5 +140,6 @@ export async function GET(
     belumCount: Math.max(0, total - sudah),
     totalKaryawan: total,
     perDept,
+    kuis,
   });
 }

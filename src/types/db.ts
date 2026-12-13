@@ -25,6 +25,8 @@ export type DocumentRow = {
   drive_file_id: string | null;
   target_depts?: string[] | null;
   target_perusahaan?: string[] | null;
+  quiz_wajib?: boolean;
+  passing_score?: number | null;
   wajib_baca: boolean;
   created_by_nrp: string | null;
   created_at: string;

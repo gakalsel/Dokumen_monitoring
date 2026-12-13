@@ -207,6 +207,48 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: (e as Error).message }, { status: 400 });
   }
 
+  // Kuis pemahaman (opsional): { wajib, passing, soal: [{pertanyaan, opsi[], kunci}] }.
+  // kunci = index opsi yang benar. Validasi ketat di sini karena tidak ada fitur edit.
+  type KuisSoalIn = { pertanyaan: unknown; opsi: unknown; kunci: unknown };
+  let quizWajib = false;
+  let passingScore = 70;
+  let kuisSoal: { pertanyaan: string; opsi: string[]; kunci: number }[] = [];
+  const rawKuis = String(form.get("kuis") ?? "").trim();
+  if (rawKuis) {
+    let parsed: { wajib?: unknown; passing?: unknown; soal?: unknown };
+    try {
+      parsed = JSON.parse(rawKuis);
+    } catch {
+      return NextResponse.json({ error: "Format kuis tidak valid" }, { status: 400 });
+    }
+    quizWajib = parsed.wajib === true;
+    const pNum = Number(parsed.passing);
+    passingScore = Number.isFinite(pNum) ? Math.min(100, Math.max(0, Math.round(pNum))) : 70;
+    const soalArr = Array.isArray(parsed.soal) ? (parsed.soal as KuisSoalIn[]) : [];
+    if (soalArr.length > 30) {
+      return NextResponse.json({ error: "Maksimal 30 soal per dokumen" }, { status: 400 });
+    }
+    kuisSoal = [];
+    for (let si = 0; si < soalArr.length; si++) {
+      const s = soalArr[si] ?? {};
+      const pertanyaan = String(s.pertanyaan ?? "").trim().slice(0, 2000);
+      const opsi = (Array.isArray(s.opsi) ? s.opsi : [])
+        .map((o) => String(o ?? "").trim().slice(0, 500))
+        .filter(Boolean)
+        .slice(0, 6);
+      const kunci = Number(s.kunci);
+      if (!pertanyaan) return NextResponse.json({ error: `Soal ${si + 1}: pertanyaan kosong` }, { status: 400 });
+      if (opsi.length < 2) return NextResponse.json({ error: `Soal ${si + 1}: minimal 2 opsi jawaban` }, { status: 400 });
+      if (!Number.isInteger(kunci) || kunci < 0 || kunci >= opsi.length) {
+        return NextResponse.json({ error: `Soal ${si + 1}: kunci jawaban tidak valid` }, { status: 400 });
+      }
+      kuisSoal.push({ pertanyaan, opsi, kunci });
+    }
+    if (quizWajib && kuisSoal.length === 0) {
+      return NextResponse.json({ error: "Kuis wajib butuh minimal 1 soal" }, { status: 400 });
+    }
+  }
+
   const supabase = supabaseAdmin();
   let file_url: string | null = null;
   let file_name: string | null = null;
@@ -273,24 +315,42 @@ export async function POST(req: Request) {
   }
 
   const baseRow = { judul, nomor_dokumen, kategori, deskripsi, file_url, file_name, drive_file_id, created_by_nrp: nrp };
+  const quizCols = quizWajib || kuisSoal.length > 0 ? { quiz_wajib: quizWajib, passing_score: passingScore } : {};
   let ins = await supabase
     .from("documents")
-    .insert({ ...baseRow, target_depts, target_perusahaan })
+    .insert({ ...baseRow, target_depts, target_perusahaan, ...quizCols })
     .select()
     .single();
-  // Fallback bila kolom target_* belum ada di database (migrasi belum jalan):
-  // simpan tanpa target (artinya: semua boleh) agar upload tidak gagal total.
-  if (ins.error && isMissingColumnError(ins.error, "target_perusahaan")) {
+  // Fallback bila kolom *_baru belum ada di database (migrasi belum jalan):
+  // simpan tanpa kolom baru (artinya: semua boleh, tanpa kuis) agar upload tidak gagal total.
+  const miss = (name: string) => ins.error && isMissingColumnError(ins.error, name);
+  if (miss("target_perusahaan") || miss("quiz_wajib") || miss("passing_score")) {
+    ins = await supabase.from("documents").insert({ ...baseRow, target_depts }).select().single();
+  }
+  if (ins.error && miss("target_depts")) {
     ins = await supabase.from("documents").insert(baseRow).select().single();
-  } else if (ins.error && isMissingColumnError(ins.error, "target_depts")) {
-    ins = await supabase
-      .from("documents")
-      .insert({ ...baseRow, target_perusahaan })
-      .select()
-      .single();
   }
   const { data, error } = ins;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  // Simpan soal kuis. Gagal di sini = hapus dokumennya sekalian agar tidak
+  // ada dokumen "kuis wajib" tanpa soal (tidak ada fitur edit).
+  if (kuisSoal.length > 0) {
+    const docId = (data as { id: string }).id;
+    const { error: qErr } = await supabase.from("quiz_questions").insert(
+      kuisSoal.map((s, i) => ({
+        document_id: docId,
+        pertanyaan: s.pertanyaan,
+        opsi: s.opsi,
+        kunci_index: s.kunci,
+        urutan: i,
+      }))
+    );
+    if (qErr) {
+      await supabase.from("documents").delete().eq("id", docId);
+      return NextResponse.json({ error: `Dokumen gagal disimpan (kuis): ${qErr.message}` }, { status: 500 });
+    }
+  }
   return NextResponse.json({
     dokumen: data,
     storage: driveOk ? "drive" : "supabase",

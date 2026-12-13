@@ -55,9 +55,21 @@ export async function GET(req: Request, ctx: RouteContext<"/api/dokumen/[id]/pem
       }
       const { data, error, count } = await query;
       if (error) throw new Error(error.message);
+      // Tempel nilai kuis (1x kesempatan → 1 baris per NRP, ambil semua lalu petakan)
+      const pageNrps = (data ?? []).map((r) => r.nrp);
+      const nilaiMap = new Map<string, { skor: number; lulus: boolean }>();
+      if (pageNrps.length > 0) {
+        const { data: atts } = await supabase
+          .from("quiz_attempts")
+          .select("nrp, skor, lulus")
+          .eq("document_id", id)
+          .in("nrp", pageNrps);
+        for (const a of atts ?? []) nilaiMap.set(a.nrp, { skor: a.skor, lulus: a.lulus });
+      }
       const rows = (data ?? []).map((r) => ({
         ...(r.karyawan as object),
         read_at: r.read_at,
+        kuis: nilaiMap.get(r.nrp) ?? null,
       }));
       return NextResponse.json({
         rows,

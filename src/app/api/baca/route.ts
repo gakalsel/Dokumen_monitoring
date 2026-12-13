@@ -6,7 +6,7 @@ import { selectDocuments } from "@/lib/targeting";
 // Kolom ringan untuk daftar (tanpa deskripsi). Urutan unread-first
 // dihitung di memori dari id + read_at agar tidak narik full rows.
 const LIST_COLS =
-  "id,judul,nomor_dokumen,kategori,file_url,file_name,drive_file_id,target_depts,target_perusahaan,wajib_baca,created_at";
+  "id,judul,nomor_dokumen,kategori,file_url,file_name,drive_file_id,target_depts,target_perusahaan,quiz_wajib,passing_score,wajib_baca,created_at";
 
 export async function GET(req: Request) {
   const me = await getSessionUser();
@@ -35,6 +35,8 @@ export async function GET(req: Request) {
     drive_file_id: string | null;
     target_depts: string[] | null;
     target_perusahaan: string[] | null;
+    quiz_wajib: boolean | null;
+    passing_score: number | null;
     wajib_baca: boolean;
     created_at: string;
   };
@@ -89,7 +91,10 @@ export async function GET(req: Request) {
 
   let rows = visibleDocs.map((d) => ({ ...d, read_at: map.get(d.id) ?? null }));
   // Jangan bocorkan array target ke client umum (cukup admin di monitoring).
-  for (const r of rows) delete (r as { target_depts?: unknown }).target_depts;
+  for (const r of rows) {
+    delete (r as { target_depts?: unknown }).target_depts;
+    delete (r as { target_perusahaan?: unknown }).target_perusahaan;
+  }
   const sudahCount = rows.filter((r) => r.read_at).length;
   const totalDocs = rows.length;
 

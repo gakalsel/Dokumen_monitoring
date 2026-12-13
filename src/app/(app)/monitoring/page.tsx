@@ -30,6 +30,16 @@ type RingkasanData = {
   targetDepts: string[];
   targetPerusahaan?: string[];
   perDept: { dept: string; sudah: number; belum: number }[];
+  kuis?: { ada: boolean; peserta: number; rataNilai: number; lulus: number } | null;
+};
+
+type PembacaRow = {
+  nrp: string;
+  nm_karyawan: string | null;
+  nm_dept: string | null;
+  jabatan_karyawan: string | null;
+  read_at?: string;
+  kuis?: { skor: number; lulus: boolean } | null;
 };
 
 export default function MonitoringPage() {
@@ -59,6 +69,18 @@ export default function MonitoringPage() {
   const [targetDepts, setTargetDepts] = useState<string[]>([]);
   const [targetComps, setTargetComps] = useState<string[]>([]);
 
+  // Kuis pemahaman (opsional) saat tambah dokumen.
+  type KuisSoalDraft = { pertanyaan: string; opsi: string[]; kunci: number };
+  const EMPTY_OPSI = ["", "", "", ""];
+  const [quizWajib, setQuizWajib] = useState(false);
+  const [passingScore, setPassingScore] = useState(70);
+  const [kuisSoal, setKuisSoal] = useState<KuisSoalDraft[]>([]);
+
+  function tambahSoal() {
+    if (kuisSoal.length >= 30) return;
+    setKuisSoal((p) => [...p, { pertanyaan: "", opsi: [...EMPTY_OPSI], kunci: 0 }]);
+  }
+
   function loadTargetOptions() {
     if (deptOptions.length > 0 || loadingTarget) return;
     setLoadingTarget(true);
@@ -81,13 +103,6 @@ export default function MonitoringPage() {
   const ringkasanAbortRef = useRef<AbortController | null>(null);
 
   // Daftar nama pembaca (di bawah grafik): tab Sudah/Belum + cari + halaman.
-  type PembacaRow = {
-    nrp: string;
-    nm_karyawan: string | null;
-    nm_dept: string | null;
-    jabatan_karyawan: string | null;
-    read_at?: string;
-  };
   const [pembacaRows, setPembacaRows] = useState<PembacaRow[]>([]);
   const [pembacaTab, setPembacaTab] = useState<"sudah" | "belum">("sudah");
   const [pembacaSearch, setPembacaSearch] = useState("");
@@ -189,6 +204,29 @@ export default function MonitoringPage() {
       fd.append("deskripsi", deskripsi);
       if (targetDepts.length > 0) fd.append("target_depts", JSON.stringify(targetDepts));
       if (targetComps.length > 0) fd.append("target_perusahaan", JSON.stringify(targetComps));
+      // Kuis: validasi ringan di client (server validasi ulang secara ketat).
+      const soalBersih = kuisSoal
+        .map((s) => ({
+          pertanyaan: s.pertanyaan.trim(),
+          opsi: s.opsi.map((o) => o.trim()).filter(Boolean),
+          kunci: s.kunci,
+        }))
+        .filter((s) => s.pertanyaan.length > 0 || s.opsi.length > 0);
+      if (quizWajib) {
+        if (soalBersih.length === 0) {
+          setFormError("Kuis wajib butuh minimal 1 soal.");
+          return;
+        }
+        for (let i = 0; i < soalBersih.length; i++) {
+          const s = soalBersih[i];
+          if (!s.pertanyaan) { setFormError(`Soal ${i + 1}: pertanyaan masih kosong.`); return; }
+          if (s.opsi.length < 2) { setFormError(`Soal ${i + 1}: butuh minimal 2 opsi jawaban.`); return; }
+          if (s.kunci < 0 || s.kunci >= s.opsi.length) { setFormError(`Soal ${i + 1}: pilih kunci jawaban yang valid.`); return; }
+        }
+        fd.append("kuis", JSON.stringify({ wajib: true, passing: passingScore, soal: soalBersih }));
+      } else if (soalBersih.length > 0) {
+        fd.append("kuis", JSON.stringify({ wajib: false, passing: passingScore, soal: soalBersih }));
+      }
       if (file) fd.append("file", file);
       const res = await fetch("/api/dokumen", { method: "POST", body: fd });
       const json = await res.json();
@@ -203,6 +241,9 @@ export default function MonitoringPage() {
       setFile(null);
       setTargetDepts([]);
       setTargetComps([]);
+      setQuizWajib(false);
+      setPassingScore(70);
+      setKuisSoal([]);
       setShowForm(false);
       if (json.storage === "supabase" && file) {
         showToast("error", `Drive gagal (${json.driveWarning || "tidak dikonfigurasi"}) — file tersimpan di cadangan Supabase.`);
@@ -847,6 +888,114 @@ export default function MonitoringPage() {
                 />
               </div>
 
+              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-600">Kuis Pemahaman</p>
+                    <p className="text-[11px] text-slate-400">Uji apakah karyawan benar-benar memahami dokumen</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={quizWajib}
+                    onClick={() => setQuizWajib((v) => !v)}
+                    className={`relative h-6 w-11 shrink-0 rounded-full transition-colors cursor-pointer ${quizWajib ? "bg-blue-600" : "bg-slate-300"}`}
+                    aria-label="Wajibkan kuis"
+                  >
+                    <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${quizWajib ? "left-[22px]" : "left-0.5"}`} />
+                  </button>
+                </div>
+
+                {quizWajib && (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="doc-passing" className="text-xs font-medium text-slate-600 whitespace-nowrap">
+                        Nilai lulus (%)
+                      </label>
+                      <input
+                        id="doc-passing"
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={passingScore}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          setPassingScore(Number.isFinite(v) ? Math.min(100, Math.max(0, Math.round(v))) : 70);
+                        }}
+                        className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 outline-none focus:border-blue-500"
+                      />
+                      <span className="text-[11px] text-slate-400">default 70</span>
+                    </div>
+
+                    <div className="space-y-3">
+                      {kuisSoal.map((s, si) => (
+                        <div key={si} className="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-700">Soal {si + 1}</span>
+                            <button
+                              type="button"
+                              onClick={() => setKuisSoal((p) => p.filter((_, i) => i !== si))}
+                              className="text-xs font-medium text-red-600 hover:text-red-700 cursor-pointer"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                          <textarea
+                            value={s.pertanyaan}
+                            onChange={(e) =>
+                              setKuisSoal((p) => p.map((x, i) => (i === si ? { ...x, pertanyaan: e.target.value } : x)))
+                            }
+                            placeholder="Tulis pertanyaan..."
+                            rows={2}
+                            className="w-full rounded-lg border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+                          />
+                          <div className="space-y-1.5">
+                            {s.opsi.map((op, oi) => (
+                              <label key={oi} className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                  type="radio"
+                                  name={`kunci-${si}`}
+                                  checked={s.kunci === oi}
+                                  onChange={() =>
+                                    setKuisSoal((p) => p.map((x, i) => (i === si ? { ...x, kunci: oi } : x)))
+                                  }
+                                  className="h-4 w-4 shrink-0 cursor-pointer accent-blue-600"
+                                  aria-label={`Jadikan opsi ${oi + 1} sebagai kunci`}
+                                />
+                                <input
+                                  value={op}
+                                  onChange={(e) =>
+                                    setKuisSoal((p) =>
+                                      p.map((x, i) =>
+                                        i === si
+                                          ? { ...x, opsi: x.opsi.map((o, j) => (j === oi ? e.target.value : o)) }
+                                          : x
+                                      )
+                                    )
+                                  }
+                                  placeholder={`Opsi ${String.fromCharCode(65 + oi)}${oi === 0 ? " (klik lingkaran untuk kunci)" : ""}`}
+                                  className="w-full rounded-lg border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+                                />
+                              </label>
+                            ))}
+                          </div>
+                          <p className="text-[11px] text-slate-400">Klik lingkaran di kiri opsi untuk menandai kunci jawaban.</p>
+                        </div>
+                      ))}
+                      {kuisSoal.length < 30 && (
+                        <button
+                          type="button"
+                          onClick={tambahSoal}
+                          className="w-full rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-600 hover:border-blue-400 hover:text-blue-700 transition-colors cursor-pointer"
+                        >
+                          + Tambah Pertanyaan
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+
               <div>
                 <span id="doc-file-label" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
                   Lampiran File (PDF / Gambar, maks 10MB)
@@ -1124,6 +1273,38 @@ export default function MonitoringPage() {
                       </div>
                     </div>
 
+                    {/* Ringkasan kuis (hanya bila dokumen punya kuis) */}
+                    {ringkasan.kuis?.ada ? (
+                      <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/60 p-4 sm:p-5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-sm font-semibold text-slate-900">
+                            Hasil Kuis Pemahaman
+                          </h3>
+                          <span className="text-xs text-slate-500">
+                            {ringkasan.kuis.peserta} peserta • 1x kesempatan
+                          </span>
+                        </div>
+                        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                          <div className="rounded-xl bg-white p-2.5 border border-slate-200">
+                            <p className="text-lg font-bold text-indigo-700">{ringkasan.kuis.rataNilai}</p>
+                            <p className="text-[11px] text-slate-500">Rata-rata nilai</p>
+                          </div>
+                          <div className="rounded-xl bg-white p-2.5 border border-slate-200">
+                            <p className="text-lg font-bold text-emerald-700">{ringkasan.kuis.lulus}</p>
+                            <p className="text-[11px] text-slate-500">Lulus</p>
+                          </div>
+                          <div className="rounded-xl bg-white p-2.5 border border-slate-200">
+                            <p className="text-lg font-bold text-amber-700">{Math.max(0, ringkasan.kuis.peserta - ringkasan.kuis.lulus)}</p>
+                            <p className="text-[11px] text-slate-500">Belum lulus</p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-2.5 text-center text-[11px] text-slate-400">
+                        Dokumen ini tidak memakai kuis — aktifkan saat tambah dokumen untuk menguji pemahaman.
+                      </p>
+                    )}
+
                     {/* Bar Chart per Departemen (bila ada target departemen) */}
                     {ringkasan.perDept.length > 0 && (
                       <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-3">
@@ -1248,9 +1429,19 @@ export default function MonitoringPage() {
                                     </p>
                                   </div>
                                 </div>
-                                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${pembacaTab === "sudah" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
-                                  {pembacaTab === "sudah" ? "Sudah" : "Belum"}
-                                </span>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {k.kuis && (
+                                    <span
+                                      title={`Nilai kuis: ${k.kuis.skor} • ${k.kuis.lulus ? "Lulus" : "Belum lulus"}`}
+                                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${k.kuis.lulus ? "bg-indigo-100 text-indigo-700" : "bg-orange-100 text-orange-700"}`}
+                                    >
+                                      {k.kuis.skor}
+                                    </span>
+                                  )}
+                                  <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${pembacaTab === "sudah" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+                                    {pembacaTab === "sudah" ? "Sudah" : "Belum"}
+                                  </span>
+                                </div>
                               </div>
                             );
                           })
