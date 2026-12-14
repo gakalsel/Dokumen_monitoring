@@ -1225,6 +1225,11 @@ export default function MonitoringPage() {
                 const total = Math.max(0, ringkasan.sudahCount + ringkasan.belumCount);
                 const pctSudah = total > 0 ? Math.round((ringkasan.sudahCount / total) * 100) : 0;
                 const pctBelum = total > 0 ? Math.max(0, 100 - pctSudah) : 0;
+                // Satu tampilan proporsi: dokumen bertarget → rincian per dept
+                // (di posisi donut); dokumen umum → donut keseluruhan.
+                const isTargeted =
+                  ringkasan.targetDepts.length > 0 ||
+                  (ringkasan.targetPerusahaan ?? []).length > 0;
                 const radius = 46;
                 const circumference = 2 * Math.PI * radius;
                 const sudahDash = (ringkasan.sudahCount / Math.max(1, total)) * circumference;
@@ -1275,8 +1280,70 @@ export default function MonitoringPage() {
                       </div>
                     </div>
 
-                    {/* Donut Chart + Legend */}
+                    {/* Satu tampilan proporsi: bertarget → rincian per dept di sini;
+                        umum → donut keseluruhan di sini. */}
+                    {isTargeted && ringkasan.perDept.length > 0 ? (
+                      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-3">
+                        <div>
+                          <h3 className="text-sm font-semibold text-slate-900">
+                            Proporsi Kepatuhan per Departemen
+                          </h3>
+                          <p className="text-xs text-slate-500">
+                            Perbandingan kepatuhan baca tiap departemen target.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-medium text-slate-500">
+                            Target:
+                          </span>
+                          {ringkasan.targetDepts.map((dept) => (
+                            <span
+                              key={`pd-${dept}`}
+                              className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-200"
+                            >
+                              {dept}
+                            </span>
+                          ))}
+                          {(ringkasan.targetPerusahaan ?? []).map((c) => (
+                            <span
+                              key={`pc-${c}`}
+                              className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200"
+                            >
+                              {c}
+                            </span>
+                          ))}
+                        </div>
+                        <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                          {ringkasan.perDept.map((r) => {
+                            const tot = r.sudah + r.belum;
+                            const pct = tot > 0 ? Math.round((r.sudah / tot) * 100) : 0;
+                            return (
+                              <div key={r.dept} className="space-y-1">
+                                <div className="flex items-center justify-between text-xs">
+                                  <span className="font-bold text-slate-700">
+                                    {r.dept}
+                                  </span>
+                                  <span className="text-slate-500">
+                                    <span className="font-semibold text-emerald-700">
+                                      {r.sudah.toLocaleString("id-ID")}
+                                    </span>{" "}
+                                    / {tot.toLocaleString("id-ID")} ({pct}%)
+                                  </span>
+                                </div>
+                                <div className="h-2.5 w-full overflow-hidden rounded-full bg-amber-100">
+                                  <div
+                                    className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : (
                     <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4 sm:p-5">
+                      {/* Donut proporsi keseluruhan (hanya bila tanpa target) */}
                       <div className="flex flex-col sm:flex-row items-center gap-5 sm:gap-7">
                         <div className="relative h-32 w-32 shrink-0">
                           <svg viewBox="0 0 120 120" className="h-32 w-32 -rotate-90">
@@ -1368,6 +1435,7 @@ export default function MonitoringPage() {
                         </div>
                       </div>
                     </div>
+                    )}
 
                     {/* Ringkasan kuis (hanya bila dokumen punya kuis) */}
                     {ringkasan.kuis?.ada ? (
@@ -1401,46 +1469,6 @@ export default function MonitoringPage() {
                       </p>
                     )}
 
-                    {/* Bar Chart per Departemen (bila ada target departemen) */}
-                    {ringkasan.perDept.length > 0 && (
-                      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-3">
-                        <div className="flex items-center justify-between">
-                          <h3 className="text-sm font-semibold text-slate-900">
-                            Rincian per Departemen
-                          </h3>
-                          <span className="text-xs text-slate-400">
-                            {ringkasan.perDept.length} departemen
-                          </span>
-                        </div>
-                        <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
-                          {ringkasan.perDept.map((r) => {
-                            const tot = r.sudah + r.belum;
-                            const pct = tot > 0 ? Math.round((r.sudah / tot) * 100) : 0;
-                            return (
-                              <div key={r.dept} className="space-y-1">
-                                <div className="flex items-center justify-between text-xs">
-                                  <span className="font-bold text-slate-700">
-                                    {r.dept}
-                                  </span>
-                                  <span className="text-slate-500">
-                                    <span className="font-semibold text-emerald-700">
-                                      {r.sudah.toLocaleString("id-ID")}
-                                    </span>{" "}
-                                    / {tot.toLocaleString("id-ID")} ({pct}%)
-                                  </span>
-                                </div>
-                                <div className="h-2.5 w-full overflow-hidden rounded-full bg-amber-100">
-                                  <div
-                                    className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                                    style={{ width: `${pct}%` }}
-                                  />
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
                     {/* Daftar Nama Karyawan (Sudah / Belum membaca) */}
                     <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
