@@ -277,7 +277,7 @@ export default function MonitoringPage() {
       setFormStep(1);
       setShowForm(false);
       if (json.storage === "supabase" && file) {
-        showToast("error", `Drive gagal (${json.driveWarning || "tidak dikonfigurasi"}) â€” file tersimpan di cadangan Supabase.`);
+        showToast("error", `Drive gagal (${json.driveWarning || "tidak dikonfigurasi"}) — file tersimpan di cadangan Supabase.`);
       } else {
         await successSwal("Berhasil", "Dokumen baru berhasil ditambahkan.");
       }
@@ -426,7 +426,7 @@ export default function MonitoringPage() {
         <div className="mb-5 sm:mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-              Monitoring Dokumen â€” SIRDOK
+              Monitoring Dokumen — SIRDOK
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-slate-500">
               Kelola dokumen internal dan pantau tingkat kepatuhan baca karyawan.
@@ -455,7 +455,7 @@ export default function MonitoringPage() {
               </div>
             </div>
             <p className="mt-1 sm:mt-2 text-lg sm:text-2xl font-bold text-slate-900">
-              {loading ? "â€”" : docsTotal}
+              {loading ? "—" : docsTotal}
             </p>
             <p className="mt-1 hidden sm:block text-xs text-slate-500">
               Dokumen aktif dipantau
@@ -472,7 +472,7 @@ export default function MonitoringPage() {
               </div>
             </div>
             <p className="mt-1 sm:mt-2 text-lg sm:text-2xl font-bold text-slate-900">
-              {loading ? "â€”" : totalKaryawan}
+              {loading ? "—" : totalKaryawan}
             </p>
             <p className="mt-1 hidden sm:block text-xs text-slate-500">
               Target pembaca terdaftar
@@ -489,7 +489,7 @@ export default function MonitoringPage() {
               </div>
             </div>
             <p className="mt-1 sm:mt-2 text-lg sm:text-2xl font-bold text-slate-900">
-              {loading ? "â€”" : `${avgCompliance}%`}
+              {loading ? "—" : `${avgCompliance}%`}
             </p>
             <div className="mt-2 sm:mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
               <div
@@ -521,7 +521,7 @@ export default function MonitoringPage() {
             )}
           </div>
           <span className="text-xs font-medium text-slate-500 hidden sm:inline">
-            Menampilkan {docs.length} dari {docsTotal} dokumen â€¢ Halaman{" "}
+            Menampilkan {docs.length} dari {docsTotal} dokumen • Halaman{" "}
             {docsPage} dari {docsTotalPages}
           </span>
         </div>
@@ -596,7 +596,7 @@ export default function MonitoringPage() {
                               {d.nomor_dokumen}
                             </span>
                           )}
-                          {d.nomor_dokumen && d.file_name && <span>â€¢</span>}
+                          {d.nomor_dokumen && d.file_name && <span>•</span>}
                           {d.file_name && (
                             <span className="text-slate-400 truncate max-w-[240px]">
                               {d.file_name}
@@ -682,7 +682,7 @@ export default function MonitoringPage() {
                               )}
                               {d.file_name && (
                                 <span className="text-slate-400 truncate max-w-[220px]">
-                                  â€¢ {d.file_name}
+                                  • {d.file_name}
                                 </span>
                               )}
                                 <TargetChips depts={targets.map(String)} comps={compTargets.map(String)} />
@@ -694,7 +694,7 @@ export default function MonitoringPage() {
                                 {d.kategori}
                               </span>
                             ) : (
-                              <span className="text-xs text-slate-400">â€”</span>
+                              <span className="text-xs text-slate-400">—</span>
                             )}
                           </td>
                           <td className="px-4 py-4">
@@ -742,7 +742,7 @@ export default function MonitoringPage() {
           {firstLoadDone && docsTotalPages > 1 && (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-slate-200 bg-slate-50/80 px-4 py-3 sm:px-6">
               <p className="text-center sm:text-left text-xs text-slate-500">
-                Halaman {docsPage} dari {docsTotalPages} â€¢ {docsTotal} dokumen
+                Halaman {docsPage} dari {docsTotalPages} • {docsTotal} dokumen
               </p>
               <div className="grid grid-cols-2 sm:flex items-center gap-2">
                 <button
@@ -750,19 +750,19 @@ export default function MonitoringPage() {
                   disabled={docsPage <= 1 || loading}
                   className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                 >
-                  â† Sebelumnya
+                  ← Sebelumnya
                 </button>
                 <button
                   onClick={() => gotoDocsPage(docsPage + 1)}
                   disabled={docsPage >= docsTotalPages || loading}
                   className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                 >
-                  Berikutnya â†’
+                  Berikutnya →
                 </button>
               </div>
             </div>
           )}
-          {/* Overlay spinner tengah saat ganti halaman/cari â€” konten lama tetap tampil */}
+          {/* Overlay spinner tengah saat ganti halaman/cari — konten lama tetap tampil */}
           {loading && firstLoadDone && (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70">
               <LoadingSpinner size={44} label="Memuat dokumen..." />
@@ -790,8 +790,8 @@ export default function MonitoringPage() {
                 </h2>
                 <p className="text-xs text-slate-500">
                   {formStep === 1
-                    ? "Langkah 1 dari 2 â€” Data dokumen"
-                    : "Langkah 2 dari 2 â€” Pertanyaan & kunci jawaban"}
+                    ? "Langkah 1 dari 2 — Data dokumen"
+                    : "Langkah 2 dari 2 — Pertanyaan & kunci jawaban"}
                 </p>
               </div>
               <button
@@ -939,7 +939,7 @@ export default function MonitoringPage() {
 
                     {kuisSoal.length > 0 ? (
                       <p className="rounded-lg bg-blue-50 border border-blue-200 px-3 py-2 text-xs text-blue-800">
-                        <span className="font-bold">{kuisSoal.length} soal</span> sudah disiapkan â€” klik <span className="font-bold">Lanjut</span> untuk melihat / menambah soal di langkah 2.
+                        <span className="font-bold">{kuisSoal.length} soal</span> sudah disiapkan — klik <span className="font-bold">Lanjut</span> untuk melihat / menambah soal di langkah 2.
                       </p>
                     ) : (
                       <p className="text-[11px] text-slate-400">Aktifkan lalu klik Lanjut untuk mengisi pertanyaan di langkah 2.</p>
@@ -960,7 +960,7 @@ export default function MonitoringPage() {
                         {file.name}
                       </p>
                       <p className="text-xs text-slate-500">
-                        {(file.size / 1024).toFixed(1)} KB â€¢ Klik untuk ganti file
+                        {(file.size / 1024).toFixed(1)} KB • Klik untuk ganti file
                       </p>
                     </div>
                   ) : (
@@ -1104,7 +1104,7 @@ export default function MonitoringPage() {
                       className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
                     >
                       <span>Lanjut Isi Soal</span>
-                      <span aria-hidden="true">â†’</span>
+                      <span aria-hidden="true">→</span>
                     </button>
                   ) : (
                     <button
@@ -1130,7 +1130,7 @@ export default function MonitoringPage() {
                       disabled={saving}
                       className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
                     >
-                      â† Kembali
+                      ← Kembali
                     </button>
                     <button
                       type="submit"
@@ -1178,7 +1178,7 @@ export default function MonitoringPage() {
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
                   Statistik & diagram kepatuhan baca dokumen
-                  {detailDoc.nomor_dokumen ? ` â€¢ ${detailDoc.nomor_dokumen}` : ""}
+                  {detailDoc.nomor_dokumen ? ` • ${detailDoc.nomor_dokumen}` : ""}
                 </p>
               </div>
               <button
@@ -1200,8 +1200,8 @@ export default function MonitoringPage() {
                 const total = Math.max(0, ringkasan.sudahCount + ringkasan.belumCount);
                 const pctSudah = total > 0 ? Math.round((ringkasan.sudahCount / total) * 100) : 0;
                 const pctBelum = total > 0 ? Math.max(0, 100 - pctSudah) : 0;
-                // Satu tampilan proporsi: dokumen bertarget â†’ rincian per dept
-                // (di posisi donut); dokumen umum â†’ donut keseluruhan.
+                // Satu tampilan proporsi: dokumen bertarget → rincian per dept
+                // (di posisi donut); dokumen umum → donut keseluruhan.
                 const isTargeted =
                   ringkasan.targetDepts.length > 0 ||
                   (ringkasan.targetPerusahaan ?? []).length > 0;
@@ -1255,8 +1255,8 @@ export default function MonitoringPage() {
                       </div>
                     </div>
 
-                    {/* Satu tampilan proporsi: bertarget â†’ rincian per dept di sini;
-                        umum â†’ donut keseluruhan di sini. */}
+                    {/* Satu tampilan proporsi: bertarget → rincian per dept di sini;
+                        umum → donut keseluruhan di sini. */}
                     {isTargeted && ringkasan.perDept.length > 0 ? (
                       <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-3">
                         <div>
@@ -1405,7 +1405,7 @@ export default function MonitoringPage() {
                             Hasil Kuis Pemahaman
                           </h3>
                           <span className="text-xs text-slate-500">
-                            {ringkasan.kuis.peserta} peserta â€¢ 1x kesempatan
+                            {ringkasan.kuis.peserta} peserta • 1x kesempatan
                           </span>
                         </div>
                         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
@@ -1425,7 +1425,7 @@ export default function MonitoringPage() {
                       </div>
                     ) : (
                       <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-2.5 text-center text-[11px] text-slate-400">
-                        Dokumen ini tidak memakai kuis â€” aktifkan saat tambah dokumen untuk menguji pemahaman.
+                        Dokumen ini tidak memakai kuis — aktifkan saat tambah dokumen untuk menguji pemahaman.
                       </p>
                     )}
 
@@ -1508,15 +1508,15 @@ export default function MonitoringPage() {
                                     </p>
                                     <p className="text-xs text-slate-500 truncate">
                                       NRP {k.nrp}
-                                      {k.nm_dept ? ` â€¢ ${k.nm_dept}` : ""}
-                                      {k.jabatan_karyawan ? ` â€¢ ${k.jabatan_karyawan}` : ""}
+                                      {k.nm_dept ? ` • ${k.nm_dept}` : ""}
+                                      {k.jabatan_karyawan ? ` • ${k.jabatan_karyawan}` : ""}
                                     </p>
                                   </div>
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0">
                                   {k.kuis && (
                                     <span
-                                      title={`Nilai kuis: ${k.kuis.skor} â€¢ ${k.kuis.lulus ? "Lulus" : "Belum lulus"}`}
+                                      title={`Nilai kuis: ${k.kuis.skor} • ${k.kuis.lulus ? "Lulus" : "Belum lulus"}`}
                                       className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${k.kuis.lulus ? "bg-indigo-100 text-indigo-700" : "bg-orange-100 text-orange-700"}`}
                                     >
                                       {k.kuis.skor}
@@ -1534,21 +1534,21 @@ export default function MonitoringPage() {
 
                       {pembacaTotalPages > 1 && (
                         <div className="flex items-center justify-between text-xs text-slate-500">
-                          <p>Halaman {pembacaPage} dari {pembacaTotalPages} â€¢ {pembacaTotal} data</p>
+                          <p>Halaman {pembacaPage} dari {pembacaTotalPages} • {pembacaTotal} data</p>
                           <div className="flex items-center gap-2">
                             <button
                               onClick={() => gotoPembacaPage(pembacaPage - 1)}
                               disabled={pembacaPage <= 1 || loadingPembaca}
                               className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                             >
-                              â†
+                              ←
                             </button>
                             <button
                               onClick={() => gotoPembacaPage(pembacaPage + 1)}
                               disabled={pembacaPage >= pembacaTotalPages || loadingPembaca}
                               className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                             >
-                              â†’
+                              →
                             </button>
                           </div>
                         </div>
