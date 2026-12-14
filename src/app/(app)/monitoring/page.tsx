@@ -1271,7 +1271,7 @@ export default function MonitoringPage() {
                           <span className="text-[11px] font-medium text-slate-500">
                             Target:
                           </span>
-                          <TargetChips depts={ringkasan.targetDepts} comps={ringkasan.targetPerusahaan ?? []} max={5} />
+                          <TargetChips depts={ringkasan.targetDepts} comps={ringkasan.targetPerusahaan ?? []} max={3} />
                         </div>
                         <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
                           {ringkasan.perDept.map((r) => {

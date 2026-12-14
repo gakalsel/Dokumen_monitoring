@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import type { DocumentRow } from "@/types/db";
 import {
@@ -11,6 +11,7 @@ import {
   IconX,
 } from "./Icons";
 import LoadingSpinner from "./LoadingSpinner";
+import KuisModal from "./KuisModal";
 
 type Props = {
   dokumen: DocumentRow;
@@ -59,12 +60,8 @@ export default function DokumenDetailModal({
     soal: KuisSoal[];
   };
   const [kuis, setKuis] = useState<KuisInfo | null>(null);
-  const [kuisPhase, setKuisPhase] = useState<"idle" | "playing" | "result">("idle");
-  const [qIdx, setQIdx] = useState(0);
-  const [jawaban, setJawaban] = useState<Record<string, number>>({});
-  const [submitting, setSubmitting] = useState(false);
-  const [kuisError, setKuisError] = useState<string | null>(null);
   const [hasil, setHasil] = useState<KuisInfo["hasil"]>(null);
+  const [kuisOpen, setKuisOpen] = useState(false);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -137,18 +134,14 @@ export default function DokumenDetailModal({
   const isPdf = (dokumen.file_name ?? "").toLowerCase().endsWith(".pdf");
 
   // Dokumen berkuis = alur khusus: TIDAK ada tandai manual.
-  // Tombol berubah jadi "Kerjakan Kuis"; submit kuis otomatis menandai dibaca.
+  // Tombol "Kerjakan Kuis" membuka popup kuis terpisah (jawaban aman,
+  // tidak ter-reset). Submit kuis otomatis menandai dibaca (server).
   const hasQuiz = Boolean(dokumen.quiz_wajib) || Boolean(kuis?.quizWajib);
-  const kuisRef = useRef<HTMLDivElement | null>(null);
 
-  function startKuis() {
-    setJawaban({});
-    setQIdx(0);
-    setKuisError(null);
-    setKuisPhase("playing");
-    requestAnimationFrame(() => {
-      kuisRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
+  async function handleKuisSelesai(hasilBaru: NonNullable<KuisInfo["hasil"]>) {
+    setHasil(hasilBaru);
+    setKuis((prev) => (prev ? { ...prev, sudahMengerjakan: true, hasil: hasilBaru } : prev));
+    await onTandaiBaca(dokumen.id, { silent: true });
   }
 
   async function handleMark() {
@@ -177,30 +170,6 @@ export default function DokumenDetailModal({
     };
   }, [dokumen.id]);
 
-  async function kumpulkanKuis() {
-    if (!kuis || submitting) return;
-    setSubmitting(true);
-    setKuisError(null);
-    try {
-      const res = await fetch(`/api/dokumen/${dokumen.id}/kuis/submit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jawaban }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "Gagal mengumpulkan jawaban");
-      setHasil(json.hasil);
-      setKuisPhase("result");
-      setKuis((prev) => (prev ? { ...prev, sudahMengerjakan: true, hasil: json.hasil } : prev));
-      // Kuis selesai = otomatis tercatat sudah dibaca (tanpa swal ganda).
-      await onTandaiBaca(dokumen.id, { silent: true });
-    } catch (e) {
-      setKuisError((e as Error).message || "Gagal mengumpulkan jawaban");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   const formattedReadAt = readAt
     ? new Date(readAt).toLocaleString("id-ID", {
         day: "numeric",
@@ -211,14 +180,10 @@ export default function DokumenDetailModal({
       })
     : null;
 
-  // Nilai kuis turunan (tanpa IIFE bersarang di JSX).
-  const quizSoalList = kuis?.soal ?? [];
-  const quizCur = quizSoalList[qIdx] ?? null;
-  const quizAnswered = Object.keys(jawaban).length;
-  const quizIsLast = qIdx >= quizSoalList.length - 1;
   const quizHasil = hasil ?? kuis?.hasil ?? null;
 
   return (
+    <>
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/60 p-0 sm:p-4 backdrop-blur-xs animate-fade-in"
       onClick={onClose}
@@ -509,7 +474,7 @@ export default function DokumenDetailModal({
             {!readAt && hasQuiz && (
               <button
                 type="button"
-                onClick={startKuis}
+                onClick={() => setKuisOpen(true)}
                 className="sm:hidden inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 transition-all cursor-pointer"
               >
                 <IconFileText className="h-4 w-4" />
@@ -519,7 +484,7 @@ export default function DokumenDetailModal({
 
             {/* Kuis pemahaman */}
             {hasQuiz && (
-              <div ref={kuisRef} className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 sm:p-5 space-y-3 scroll-mt-4">
+              <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 sm:p-5 space-y-3 scroll-mt-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-slate-900">
                     Kuis Pemahaman
@@ -548,87 +513,13 @@ export default function DokumenDetailModal({
                       </div>
                     </div>
                   ) : null
-                ) : kuisPhase === "idle" ? (
+                ) : (
                   <div className="rounded-xl bg-white border border-slate-200 p-4">
                     <p className="text-xs text-slate-600">
-                      {kuis.totalSoal} soal pilihan ganda • <span className="font-semibold">hanya 1x kesempatan</span> • nilai langsung keluar setelah kumpulkan. Gunakan tombol <span className="font-semibold">Kerjakan Kuis</span> di bawah untuk mulai.
+                      {kuis.totalSoal} soal pilihan ganda • <span className="font-semibold">hanya 1x kesempatan</span> • gunakan tombol <span className="font-semibold">Kerjakan Kuis</span> di bawah untuk mulai.
                     </p>
                   </div>
-                ) : quizCur ? (
-                  <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span className="font-semibold">Soal {qIdx + 1} dari {quizSoalList.length}</span>
-                      <span>{quizAnswered}/{quizSoalList.length} terjawab</span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div className="h-full rounded-full bg-indigo-600 transition-all" style={{ width: `${(quizAnswered / Math.max(1, quizSoalList.length)) * 100}%` }} />
-                    </div>
-                    <p className="text-sm font-semibold text-slate-900">{quizCur.pertanyaan}</p>
-                    <div className="space-y-2">
-                      {quizCur.opsi.map((op) => {
-                        const picked = jawaban[quizCur.id] === op.key;
-                        return (
-                          <button
-                            key={op.key}
-                            type="button"
-                            onClick={() => setJawaban((p) => ({ ...p, [quizCur.id]: op.key }))}
-                            className={`flex w-full items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-all cursor-pointer ${
-                              picked
-                                ? "border-indigo-600 bg-indigo-50 font-semibold text-slate-900"
-                                : "border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/40"
-                            }`}
-                          >
-                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 text-[10px] font-bold ${picked ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 text-transparent"}`}>
-                              ✓
-                            </span>
-                            <span>{op.teks}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {kuisError && (
-                      <p className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs font-medium text-red-700">{kuisError}</p>
-                    )}
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setQIdx((i) => Math.max(0, i - 1))}
-                        disabled={qIdx === 0 || submitting}
-                        className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
-                      >
-                        ← Sebelumnya
-                      </button>
-                      {quizIsLast ? (
-                        <button
-                          type="button"
-                          onClick={kumpulkanKuis}
-                          disabled={quizAnswered < quizSoalList.length || submitting}
-                          title={quizAnswered < quizSoalList.length ? "Jawab semua soal dulu" : undefined}
-                          className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors cursor-pointer"
-                        >
-                          {submitting ? (
-                            <>
-                              <IconSpinner className="h-3.5 w-3.5 animate-spin" />
-                              <span>Menilai...</span>
-                            </>
-                          ) : (
-                            <span>Kumpulkan Jawaban ({quizAnswered}/{quizSoalList.length})</span>
-                          )}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setQIdx((i) => Math.min(quizSoalList.length - 1, i + 1))}
-                          disabled={jawaban[quizCur.id] === undefined}
-                          title={jawaban[quizCur.id] === undefined ? "Pilih jawaban dulu" : undefined}
-                          className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 transition-colors cursor-pointer"
-                        >
-                          Lanjut →
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ) : null}
+                )}
               </div>
             )}
           </div>
@@ -700,7 +591,7 @@ export default function DokumenDetailModal({
             )}
             {!readAt && hasQuiz && (
               <button
-                onClick={startKuis}
+                onClick={() => setKuisOpen(true)}
                 className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 transition-all cursor-pointer"
               >
                 <IconFileText className="h-4 w-4" />
@@ -711,5 +602,15 @@ export default function DokumenDetailModal({
         </div>
       </div>
     </div>
+      {kuisOpen && hasQuiz && (
+        <KuisModal
+          dokumenId={dokumen.id}
+          judul={dokumen.judul}
+          initialKuis={kuis}
+          onSelesai={handleKuisSelesai}
+          onClose={() => setKuisOpen(false)}
+        />
+      )}
+    </>
   );
 }
