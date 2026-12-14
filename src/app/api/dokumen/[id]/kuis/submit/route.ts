@@ -41,16 +41,11 @@ export async function POST(
     );
   }
 
-  // Wajib sudah menandai dibaca dulu (alur: baca → tandai → kuis).
-  const { data: read } = await supabase
+  // Submit kuis otomatis menandai sudah dibaca (upsert idempoten) —
+  // dokumen berkuis TIDAK bisa selesai tanpa mengerjakan kuis.
+  await supabase
     .from("document_reads")
-    .select("id")
-    .eq("document_id", id)
-    .eq("nrp", me.nrp)
-    .maybeSingle();
-  if (!read) {
-    return NextResponse.json({ error: "Tandai sudah membaca dulu sebelum mengerjakan kuis." }, { status: 403 });
-  }
+    .upsert({ document_id: id, nrp: me.nrp }, { onConflict: "document_id,nrp" });
 
   const { data: questions, error: qErr } = await supabase
     .from("quiz_questions")

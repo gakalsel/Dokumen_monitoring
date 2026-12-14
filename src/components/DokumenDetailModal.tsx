@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DocumentRow } from "@/types/db";
 import {
   IconCheckCircle,
@@ -14,7 +14,7 @@ import LoadingSpinner from "./LoadingSpinner";
 type Props = {
   dokumen: DocumentRow;
   readAt: string | null;
-  onTandaiBaca: (id: string) => Promise<void> | void;
+  onTandaiBaca: (id: string, opts?: { silent?: boolean }) => Promise<void> | void;
   onClose: () => void;
 };
 
@@ -131,6 +131,21 @@ export default function DokumenDetailModal({
 
   const isPdf = (dokumen.file_name ?? "").toLowerCase().endsWith(".pdf");
 
+  // Dokumen berkuis = alur khusus: TIDAK ada tandai manual.
+  // Tombol berubah jadi "Kerjakan Kuis"; submit kuis otomatis menandai dibaca.
+  const hasQuiz = Boolean(dokumen.quiz_wajib) || Boolean(kuis?.quizWajib);
+  const kuisRef = useRef<HTMLDivElement | null>(null);
+
+  function startKuis() {
+    setJawaban({});
+    setQIdx(0);
+    setKuisError(null);
+    setKuisPhase("playing");
+    requestAnimationFrame(() => {
+      kuisRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
   async function handleMark() {
     setMarking(true);
     try {
@@ -172,6 +187,8 @@ export default function DokumenDetailModal({
       setHasil(json.hasil);
       setKuisPhase("result");
       setKuis((prev) => (prev ? { ...prev, sudahMengerjakan: true, hasil: json.hasil } : prev));
+      // Kuis selesai = otomatis tercatat sudah dibaca (tanpa swal ganda).
+      await onTandaiBaca(dokumen.id, { silent: true });
     } catch (e) {
       setKuisError((e as Error).message || "Gagal mengumpulkan jawaban");
     } finally {
@@ -437,7 +454,7 @@ export default function DokumenDetailModal({
                 User harus scroll melewati pratinjau dulu untuk mencapai
                 checkbox + tombol. Di desktop (sm+) panel ini disembunyikan
                 karena footer sticky selalu terlihat. */}
-            {!readAt && (
+            {!readAt && !hasQuiz && (
               <div className="sm:hidden rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
                 <label
                   htmlFor={`ack-${dokumen.id}-m`}
@@ -473,19 +490,33 @@ export default function DokumenDetailModal({
                 </button>
               </div>
             )}
+            {!readAt && hasQuiz && (
+              <button
+                type="button"
+                onClick={startKuis}
+                className="sm:hidden inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 transition-all cursor-pointer"
+              >
+                <IconFileText className="h-4 w-4" />
+                <span>Kerjakan Kuis untuk Tandai Selesai</span>
+              </button>
+            )}
 
             {/* Kuis pemahaman */}
-            {kuis?.quizWajib && (
-              <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 sm:p-5 space-y-3">
+            {hasQuiz && (
+              <div ref={kuisRef} className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 sm:p-5 space-y-3 scroll-mt-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-slate-900">
                     Kuis Pemahaman
                   </h3>
                   <span className="text-xs text-slate-500">
-                    Lulus ≥ {kuis.passingScore}
+                    Lulus ≥ {kuis?.passingScore ?? dokumen.passing_score ?? 70}
                   </span>
                 </div>
-                {kuis.sudahMengerjakan ? (
+                {!kuis ? (
+                  <div className="flex items-center justify-center py-6">
+                    <LoadingSpinner size={32} label="Memuat kuis..." />
+                  </div>
+                ) : kuis.sudahMengerjakan ? (
                   quizHasil ? (
                     <div className="flex items-center gap-4 rounded-xl bg-white p-4 border border-slate-200">
                       <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-full text-xl font-bold ${quizHasil.lulus ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
@@ -501,10 +532,6 @@ export default function DokumenDetailModal({
                       </div>
                     </div>
                   ) : null
-                ) : !readAt ? (
-                  <p className="rounded-xl bg-white border border-slate-200 px-4 py-3 text-xs text-slate-500">
-                    Centang pernyataan dan tekan <span className="font-semibold">Tandai Sudah Dibaca</span> dulu untuk membuka kuis (1x kesempatan).
-                  </p>
                 ) : kuisPhase === "idle" ? (
                   <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl bg-white border border-slate-200 p-4">
                     <p className="flex-1 text-xs text-slate-600">
@@ -608,6 +635,10 @@ export default function DokumenDetailModal({
                 <IconCheckCircle className="h-4 w-4 text-emerald-600" />
                 <span>Sudah dibaca{formattedReadAt ? ` • ${formattedReadAt}` : ""}</span>
               </span>
+            ) : hasQuiz ? (
+              <p className="text-xs text-slate-500 max-w-xs">
+                Dokumen ini wajib kuis — kerjakan kuis di atas untuk menandai selesai.
+              </p>
             ) : (
               <label
                 htmlFor={`ack-${dokumen.id}-d`}
@@ -638,7 +669,7 @@ export default function DokumenDetailModal({
             >
               Tutup
             </button>
-            {!readAt && (
+            {!readAt && !hasQuiz && (
               <button
                 onClick={handleMark}
                 disabled={marking || !ack}
@@ -656,6 +687,15 @@ export default function DokumenDetailModal({
                     <span>Tandai Sudah Dibaca</span>
                   </>
                 )}
+              </button>
+            )}
+            {!readAt && hasQuiz && (
+              <button
+                onClick={startKuis}
+                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 transition-all cursor-pointer"
+              >
+                <IconFileText className="h-4 w-4" />
+                <span>Kerjakan Kuis</span>
               </button>
             )}
           </div>

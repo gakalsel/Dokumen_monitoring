@@ -90,8 +90,9 @@ export default function BacaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
-  async function tandaiBaca(id: string) {
+  async function tandaiBaca(id: string, opts?: { silent?: boolean }) {
     // Dipanggil dari modal Detail — user sudah membaca isi baru menandai.
+    // Mode silent dipakai setelah kuis selesai (tidak perlu swal ganda).
     try {
       const res = await fetch(`/api/dokumen/${id}/baca`, { method: "POST" });
       if (!res.ok) {
@@ -118,7 +119,7 @@ export default function BacaPage() {
       // Kalau lagi di tab "belum", barisnya tidak cocok lagi → muat ulang
       if (filter === "belum") load(page, q, filter);
       setSelected((s) => (s && s.id === id ? { ...s, read_at: now } : s));
-      await successSwal("Berhasil", "Dokumen berhasil ditandai sudah dibaca.");
+      if (!opts?.silent) await successSwal("Berhasil", "Dokumen berhasil ditandai sudah dibaca.");
     } catch {
       showToast("error", "Terjadi kesalahan jaringan");
     }
