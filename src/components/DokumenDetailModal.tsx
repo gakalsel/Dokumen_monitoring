@@ -533,17 +533,10 @@ export default function DokumenDetailModal({
                     </div>
                   ) : null
                 ) : kuisPhase === "idle" ? (
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl bg-white border border-slate-200 p-4">
-                    <p className="flex-1 text-xs text-slate-600">
-                      {kuis.totalSoal} soal pilihan ganda • <span className="font-semibold">hanya 1x kesempatan</span> • nilai langsung keluar setelah kumpulkan.
+                  <div className="rounded-xl bg-white border border-slate-200 p-4">
+                    <p className="text-xs text-slate-600">
+                      {kuis.totalSoal} soal pilihan ganda • <span className="font-semibold">hanya 1x kesempatan</span> • nilai langsung keluar setelah kumpulkan. Gunakan tombol <span className="font-semibold">Kerjakan Kuis</span> di bawah untuk mulai.
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => { setJawaban({}); setQIdx(0); setKuisError(null); setKuisPhase("playing"); }}
-                      className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700 transition-colors cursor-pointer shrink-0"
-                    >
-                      Kerjakan Kuis
-                    </button>
                   </div>
                 ) : quizCur ? (
                   <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
