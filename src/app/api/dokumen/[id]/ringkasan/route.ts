@@ -5,9 +5,9 @@ import { selectDocuments } from "@/lib/targeting";
 
 /**
  * Ringkasan kepatuhan 1 dokumen untuk grafik (khusus admin).
- * Aturan denominator: dokumen bertarget (dept dan/atau perusahaan) →
+ * Aturan denominator: dokumen bertarget (dept dan/atau perusahaan) â†’
  * hanya karyawan yang cocok target; dokumen "semua" (NULL/kosong,
- * termasuk dokumen lama) → seluruh karyawan.
+ * termasuk dokumen lama) â†’ seluruh karyawan.
  */
 export async function GET(
   _req: Request,
@@ -51,7 +51,7 @@ export async function GET(
     if (data.length < 1000) break;
   }
 
-  // Dept + perusahaan + headcount global — bila ada targeting.
+  // Dept + perusahaan + headcount global â€” bila ada targeting.
   // Tanpa targeting, cukup 1 count (jauh lebih murah).
   let perDept: { dept: string; sudah: number; belum: number }[] = [];
   let sudah = readNrps.size;
@@ -65,16 +65,31 @@ export async function GET(
     const eligible = new Set<string>();
     const deptOf = new Map<string, string>();
     const headcount = new Map<string, number>();
-    for (let f = 0; ; f += 1000) {
-      const { data, error } = await supabase
-        .from("karyawan")
-        .select("nrp, nm_dept, nm_perusahaan")
-        .range(f, f + 999);
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-      if (!data || data.length === 0) break;
-      for (const r of data) {
+    // Paralel semua halaman sekaligus (bukan berantai): ~9 round-trip jadi ~1.
+    const { count: nKar } = await supabase
+      .from("karyawan")
+      .select("nrp", { count: "exact", head: true });
+    const pages: number[] = [];
+    for (let f = 0; f < (nKar ?? 0); f += 1000) pages.push(f);
+    let settled: { nrp: string; nm_dept: unknown; nm_perusahaan?: unknown }[][];
+    try {
+      settled = await Promise.all(
+        pages.map(async (f) => {
+          const { data, error } = await supabase
+            .from("karyawan")
+            .select("nrp, nm_dept, nm_perusahaan")
+            .range(f, f + 999);
+          if (error) throw new Error(error.message);
+          return (data ?? []) as { nrp: string; nm_dept: unknown; nm_perusahaan?: unknown }[];
+        })
+      );
+    } catch (e) {
+      return NextResponse.json({ error: (e as Error).message || "Gagal memuat karyawan" }, { status: 500 });
+    }
+    for (const rows of settled) {
+      for (const r of rows) {
         const d = String(r.nm_dept ?? "").trim().toUpperCase();
-        const c = String((r as { nm_perusahaan?: unknown }).nm_perusahaan ?? "").trim().toUpperCase();
+        const c = String(r.nm_perusahaan ?? "").trim().toUpperCase();
         deptOf.set(r.nrp, d);
         const ok =
           (targetDepts.length === 0 || targetDepts.includes(d)) &&
@@ -84,7 +99,6 @@ export async function GET(
           if (d) headcount.set(d, (headcount.get(d) ?? 0) + 1);
         }
       }
-      if (data.length < 1000) break;
     }
     const agg = new Map<string, { sudah: number; total: number }>();
     for (const [dept, n] of headcount) agg.set(dept, { sudah: 0, total: n });
