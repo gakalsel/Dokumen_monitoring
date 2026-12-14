@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import type { DocumentRow } from "@/types/db";
 import {
   IconCheckCircle,
@@ -34,6 +35,10 @@ export default function DokumenDetailModal({
   // jadi user selalu tahu apakah pratinjau sedang dimuat atau gagal.
   const [frameState, setFrameState] = useState<"loading" | "ready" | "error">("loading");
   const [frameKey, setFrameKey] = useState(0);
+  // Fallback: kalau <img> thumbnail gagal dimuat, tampilkan via
+  // pratinjau Drive (iframe) agar tidak mentok ikon rusak.
+  const [imgGagal, setImgGagal] = useState(false);
+
   // Dipakai untuk pesan "koneksi lambat" kalau loading lebih dari 6 detik.
   const [slowLoad, setSlowLoad] = useState(false);
   // Naikkan untuk memicu muat ulang manual via tombol "Coba lagi".
@@ -313,13 +318,23 @@ export default function DokumenDetailModal({
                         <IconExternalLink className="h-3.5 w-3.5" />
                       </a>
                     </div>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={directUrl}
-                      alt={dokumen.file_name || "Foto dokumen"}
-                      className="max-h-[52vh] w-full object-contain bg-white"
-                      loading="lazy"
-                    />
+                    {!imgGagal ? (
+                      <Image
+                        src={directUrl}
+                        alt={dokumen.file_name || "Foto dokumen"}
+                        width={1600}
+                        height={900}
+                        unoptimized
+                        className="max-h-[52vh] w-full object-contain bg-white"
+                        onError={() => setImgGagal(true)}
+                      />
+                    ) : (
+                      <iframe
+                        src={fileUrl}
+                        title={dokumen.file_name || "Pratinjau file"}
+                        className="h-[50vh] w-full bg-white"
+                      />
+                    )}
                   </div>
                 ) : isPdf ? (
                   <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
@@ -433,6 +448,7 @@ export default function DokumenDetailModal({
                       setFileError(null);
                       setFileUrl(null);
                       setDirectUrl(null);
+                      setImgGagal(false);
                       setSlowLoad(false);
                       setLoadingFile(true);
                       setRetryKey((k) => k + 1);

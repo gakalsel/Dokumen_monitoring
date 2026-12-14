@@ -62,7 +62,8 @@ export function drivePreviewUrl(fileId: string): string {
   return `https://drive.google.com/file/d/${fileId}/preview`;
 }
 
-/** URL file mentah (untuk <img>). Hanya untuk file publik + gambar. */
+/** URL gambar mentah (untuk <img>). Pakai endpoint thumbnail resmi Google
+ *  (uc?export=view sering ditolak untuk file baru) — butuh file "anyone with link". */
 export function driveDirectUrl(fileId: string): string {
-  return `https://drive.google.com/uc?export=view&id=${fileId}`;
+  return `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600`;
 }
