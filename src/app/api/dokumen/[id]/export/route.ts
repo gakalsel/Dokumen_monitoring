@@ -200,18 +200,26 @@ export async function GET(
   const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
   const body = new Uint8Array(buf);
 
-  const safeJudul = String(doc.judul)
+  // Nama file: judul boleh mengandung emoji/aksen (mis. "📢 ...").
+  // Header HTTP hanya menerima ByteString (Latin1) — emoji melempar
+  // "Cannot convert argument to a ByteString". Maka:
+  // - filename="..." (kompatibel) = ASCII saja,
+  // - filename*=UTF-8''... = nama asli ter-encode (dipakai browser modern).
+  // Potong per code-point agar tidak membelah pasangan surrogate emoji.
+  const cleaned = String(doc.judul)
     .replace(/[\\/:*?"<>|]/g, "")
     .trim()
-    .slice(0, 60)
     .replace(/\s+/g, "_");
-  const filename = `Pembaca_${safeJudul || id}.xlsx`;
+  const pendek = Array.from(cleaned).slice(0, 60).join("") || "dokumen";
+  const asciiFallback = pendek.replace(/[^\x20-\x7E]/g, "_") || "dokumen";
+  const filename = `Pembaca_${asciiFallback}.xlsx`;
+  const filenameStar = encodeURIComponent(`Pembaca_${pendek}.xlsx`);
 
   return new Response(body, {
     headers: {
       "Content-Type":
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+      "Content-Disposition": `attachment; filename="${filename}"; filename*=UTF-8''${filenameStar}`,
       "Cache-Control": "no-store",
     },
   });
