@@ -162,8 +162,18 @@ export default function MonitoringPage() {
     try {
       const res = await fetch(`/api/dokumen/${d.id}/export`);
       if (!res.ok) {
-        const j = await res.json().catch(() => null);
-        throw new Error(j?.error || "Gagal mengekspor Excel");
+        // Baca body sekali sebagai teks: server selalu kirim JSON {error},
+        // tapi bila yang datang HTML (mis. deploy belum masuk / timeout
+        // gateway), tampilkan status HTTP agar jelas.
+        const text = await res.text().catch(() => "");
+        let msg = `Gagal mengekspor Excel (HTTP ${res.status})`;
+        try {
+          const j = text ? JSON.parse(text) : null;
+          if (j?.error) msg = j.error;
+        } catch {
+          /* body bukan JSON — pakai pesan HTTP di atas */
+        }
+        throw new Error(msg);
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);

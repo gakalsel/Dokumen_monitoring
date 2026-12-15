@@ -9,33 +9,36 @@ import { selectDocuments } from "@/lib/targeting";
  * Isi = seluruh audiens (target_depts/perusahaan dihormati) +
  * status Sudah/Belum, waktu baca, dan nilai kuis bila ada.
  */
+export const maxDuration = 60;
+
 export async function GET(
   _req: Request,
   ctx: RouteContext<"/api/dokumen/[id]/export">
 ) {
-  const admin = await requireAdmin();
-  if (admin instanceof NextResponse) return admin;
-  const { id } = await ctx.params;
-  const supabase = supabaseAdmin();
+  try {
+    const admin = await requireAdmin();
+    if (admin instanceof NextResponse) return admin;
+    const { id } = await ctx.params;
+    const supabase = supabaseAdmin();
 
-  const { data: doc, error: dErr } = await selectDocuments(
-    "id, judul, nomor_dokumen, quiz_wajib",
-    async (cols) =>
-      (await supabase.from("documents").select(cols).eq("id", id).single()) as {
-        data: {
-          id: string;
-          judul: string;
-          nomor_dokumen: unknown;
-          quiz_wajib?: unknown;
-          target_depts?: unknown;
-          target_perusahaan?: unknown;
-        } | null;
-        error: { message?: string } | null;
-      }
-  );
-  if (dErr || !doc) {
-    return NextResponse.json({ error: "Dokumen tidak ditemukan" }, { status: 404 });
-  }
+    const { data: doc, error: dErr } = await selectDocuments(
+      "id, judul, nomor_dokumen, target_depts, target_perusahaan, quiz_wajib",
+      async (cols) =>
+        (await supabase.from("documents").select(cols).eq("id", id).single()) as {
+          data: {
+            id: string;
+            judul: string;
+            nomor_dokumen: unknown;
+            quiz_wajib?: unknown;
+            target_depts?: unknown;
+            target_perusahaan?: unknown;
+          } | null;
+          error: { message?: string } | null;
+        }
+    );
+    if (dErr || !doc) {
+      return NextResponse.json({ error: "Dokumen tidak ditemukan" }, { status: 404 });
+    }
 
   const normArr = (v: unknown): string[] =>
     Array.isArray(v)
@@ -212,4 +215,10 @@ export async function GET(
       "Cache-Control": "no-store",
     },
   });
+  } catch (e) {
+    return NextResponse.json(
+      { error: (e as Error).message || "Gagal mengekspor Excel" },
+      { status: 500 }
+    );
+  }
 }

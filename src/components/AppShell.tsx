@@ -174,7 +174,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
         )}
 
           {/* Sidebar Navigation */}
-        <nav className="flex-1 space-y-1.5 px-3 py-5">
+        {/* suppressHydrationWarning: user diinisialisasi dari sessionStorage
+            (hanya ada di client) agar menu admin langsung benar tanpa flicker. */}
+        <nav className="flex-1 space-y-1.5 px-3 py-5" suppressHydrationWarning>
           {!collapsed && (
             <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-blue-200/60">
               Menu Utama
@@ -237,7 +239,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          {/* suppressHydrationWarning: chip user dari sessionStorage (client-only). */}
+          <div className="flex items-center gap-2 sm:gap-3" suppressHydrationWarning>
             {/* Mobile Hamburger Button */}
             <button
               type="button"
