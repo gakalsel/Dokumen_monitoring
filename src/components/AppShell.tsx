@@ -52,15 +52,25 @@ function readCachedUser(): Karyawan | null {
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  // Inisialisasi dari cache sesi: menu langsung benar di render pertama,
-  // tidak menunggu /api/auth/me (sumber flicker menu admin).
-  const [user, setUser] = useState<Karyawan | null>(readCachedUser);
+  // HARUS null saat render pertama: server (prerender) tidak punya
+  // sessionStorage, jadi render pertama client wajib sama persis agar
+  // tidak hydration mismatch (#418). Cache dibaca di useEffect di bawah
+  // (sebelum /me selesai) sehingga praktis tanpa flicker.
+  const [user, setUser] = useState<Karyawan | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
+    // Cache sesi dulu (tanpa tunggu jaringan), lalu validasi via /me.
+    // Dibaca di microtask (bukan sinkron di body effect) agar render
+    // pertama saat hydration tetap null — persis seperti prerender server —
+    // sehingga tidak hydration mismatch (#418). Update ini menyatu dengan
+    // render berikutnya sebelum paint, praktis tanpa flicker.
+    Promise.resolve().then(() => {
+      if (active) setUser(readCachedUser());
+    });
     fetch("/api/auth/me")
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
@@ -174,9 +184,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         )}
 
           {/* Sidebar Navigation */}
-        {/* suppressHydrationWarning: user diinisialisasi dari sessionStorage
-            (hanya ada di client) agar menu admin langsung benar tanpa flicker. */}
-        <nav className="flex-1 space-y-1.5 px-3 py-5" suppressHydrationWarning>
+        <nav className="flex-1 space-y-1.5 px-3 py-5">
           {!collapsed && (
             <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-blue-200/60">
               Menu Utama
@@ -239,8 +247,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           {/* Right Controls */}
-          {/* suppressHydrationWarning: chip user dari sessionStorage (client-only). */}
-          <div className="flex items-center gap-2 sm:gap-3" suppressHydrationWarning>
+          <div className="flex items-center gap-2 sm:gap-3">
             {/* Mobile Hamburger Button */}
             <button
               type="button"
