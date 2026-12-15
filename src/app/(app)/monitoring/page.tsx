@@ -7,6 +7,7 @@ import {
   IconBarChart,
   IconCheckCircle,
   IconClock,
+  IconDownload,
   IconEye,
   IconFileText,
   IconPlus,
@@ -151,6 +152,36 @@ export default function MonitoringPage() {
   function showToast(type: "success" | "error", message: string) {
     setToast({ type, message });
     setTimeout(() => setToast(null), 3500);
+  }
+
+  // Export Excel data pembaca 1 dokumen (semua audiens, bukan cuma halaman aktif).
+  const [exportingId, setExportingId] = useState<string | null>(null);
+  async function exportExcel(d: DocumentRow) {
+    if (exportingId) return;
+    setExportingId(d.id);
+    try {
+      const res = await fetch(`/api/dokumen/${d.id}/export`);
+      if (!res.ok) {
+        const j = await res.json().catch(() => null);
+        throw new Error(j?.error || "Gagal mengekspor Excel");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const cd = res.headers.get("content-disposition") ?? "";
+      const m = cd.match(/filename="([^"]+)"/);
+      a.href = url;
+      a.download = m?.[1] ?? `Pembaca_${d.judul.slice(0, 40)}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      showToast("success", "File Excel pembaca diunduh.");
+    } catch (e) {
+      showToast("error", (e as Error).message || "Gagal mengekspor Excel");
+    } finally {
+      setExportingId(null);
+    }
   }
 
   async function load(page = docsPage, search = q, signal?: AbortSignal) {
@@ -635,6 +666,18 @@ export default function MonitoringPage() {
                             <span>Hapus</span>
                           </button>
                         )}
+                        <button
+                          onClick={() => exportExcel(d)}
+                          disabled={exportingId === d.id}
+                          className="col-span-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-medium text-emerald-700 shadow-2xs transition-colors hover:bg-emerald-50 disabled:opacity-50 cursor-pointer"
+                        >
+                          {exportingId === d.id ? (
+                            <IconSpinner className="h-3.5 w-3.5" />
+                          ) : (
+                            <IconDownload className="h-3.5 w-3.5" />
+                          )}
+                          <span>{exportingId === d.id ? "Menyiapkan Excel..." : "Export Excel"}</span>
+                        </button>
                       </div>
                     </div>
                   );
@@ -717,6 +760,19 @@ export default function MonitoringPage() {
                               >
                                 <IconEye className="h-3.5 w-3.5" />
                                 <span>Pembaca</span>
+                              </button>
+                              <button
+                                onClick={() => exportExcel(d)}
+                                disabled={exportingId === d.id}
+                                title="Unduh data pembaca sebagai Excel (.xlsx)"
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 shadow-2xs transition-colors hover:bg-emerald-50 disabled:opacity-50 cursor-pointer"
+                              >
+                                {exportingId === d.id ? (
+                                  <IconSpinner className="h-3.5 w-3.5" />
+                                ) : (
+                                  <IconDownload className="h-3.5 w-3.5" />
+                                )}
+                                <span>{exportingId === d.id ? "Menyiapkan..." : "Excel"}</span>
                               </button>
                               {isAdmin && (
                                 <button
